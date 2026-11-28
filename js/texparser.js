@@ -524,7 +524,9 @@ function extractMath(src) {
         const j = src.indexOf(endTag, i);
         if (j < 0) {
           errors.push(`\\begin{${env[1]}} is never closed with ${endTag}.`);
-          out += src.slice(i);
+          // Show the rest as text, without the \begin, so the text
+          // converter doesn't report the same environment again.
+          out += src.slice(i + env[0].length);
           break;
         }
         keep(src.slice(i, j + endTag.length));

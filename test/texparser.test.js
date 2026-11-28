@@ -541,12 +541,10 @@ describe('convertTex', () => {
     assert.ok(convert('\\begin{align}x').errors.length >= 1);
   });
 
-  // Known bug: the math extractor reports the unclosed environment, then
-  // the text converter sees \begin{align} too and reports it again, plus a
-  // misleading "isn't supported" warning.
-  test('an unclosed math environment is reported once', { todo: 'reported twice today' }, () => {
-    const { errors, warnings } = convert('\\begin{align}x');
-    assert.equal(errors.length, 1);
+  test('an unclosed math environment is reported once, and the rest shows as text', () => {
+    const { html, errors, warnings } = convert('\\begin{align}x &= 1');
+    assert.deepEqual(errors, ['\\begin{align} is never closed with \\end{align}.']);
     assert.deepEqual(warnings, []);
+    assert.equal(html, 'x &amp;= 1');
   });
 });

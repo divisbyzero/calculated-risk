@@ -309,8 +309,7 @@ the zip and helper code. They need Node.js 22 or newer and nothing else:
 npm test
 ```
 
-Run them after changing anything in `js/` or `games/`. A test marked `todo`
-records a known bug: it's reported, but it doesn't fail the run.
+Run them after changing anything in `js/` or `games/`.
 
 ## License
 

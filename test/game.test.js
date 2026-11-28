@@ -61,6 +61,17 @@ describe('a regular clue', () => {
     assert.equal(state.view, 'clue');
   });
 
+  test('once a team is right, no one else can be marked', () => {
+    const { state, history } = start();
+    G.openClue(state, history, 1, 0);
+    G.judge(state, history, 0, true);
+    const h = history.length;
+    assert.equal(G.judge(state, history, 1, true), false);
+    assert.equal(G.judge(state, history, 2, false), false);
+    assert.deepEqual(scores(state), [100, 0, 0]);
+    assert.equal(history.length, h);
+  });
+
   test('a team can only be marked once', () => {
     const { state, history } = start();
     G.openClue(state, history, 1, 0);

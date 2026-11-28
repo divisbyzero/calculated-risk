@@ -200,10 +200,13 @@ export function startDD(state, history) {
   state.view = 'clue';
 }
 
+// Mark a team's answer. Once a team has it right, the clue is over: no one
+// else can be marked (on a Double Down, only the wagering team answers).
 export function judge(state, history, team, right) {
   const a = state.active;
   if (state.view !== 'clue' || a.review || a.judged[team]) return false;
   if (a.ddTeam !== null && team !== a.ddTeam) return false;
+  if (Object.values(a.judged).includes('right')) return false;
   pushHistory(state, history);
   score(state, team, right, a.ddTeam !== null ? a.wager : clueAt(state, a.c, a.r).value, a.judged);
 

@@ -275,8 +275,12 @@ async function pickGameFile(files) {
     if (loadsCalculatedRisk(await f.text())) games.push(f);
   }
   if (games.length === 1) return { file: games[0] };
-  const names = (games.length ? games : texFiles).map((f) => f.path || f.name).join(', ');
-  alert(`Found more than one game file (${names}). Choose just one game at a time.`);
+  if (games.length === 0) {
+    const names = texFiles.map((f) => f.path || f.name).join(', ');
+    alert(`None of these .tex files is a game file (${names}). A game file loads the calculatedrisk package with \\usepackage{calculatedrisk}.`);
+    return null;
+  }
+  alert(`Found more than one game file (${games.map((f) => f.path || f.name).join(', ')}). Choose just one game at a time.`);
   return null;
 }
 
