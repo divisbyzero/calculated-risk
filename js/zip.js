@@ -122,8 +122,8 @@ export function zip(entries) {
     c.setUint32(20, bytes.length, true);
     c.setUint32(24, bytes.length, true);
     c.setUint16(28, name.length, true);
-    // Unix permissions: scripts (.sh) are executable.
-    c.setUint32(38, ((/\.sh$/.test(path) ? 0o100755 : 0o100644) << 16) >>> 0, true);
+    // Unix permissions: a regular file, readable by everyone (rw-r--r--).
+    c.setUint32(38, (0o100644 << 16) >>> 0, true);
     c.setUint32(42, offset, true);
     central.push(c, name);
     offset += 30 + name.length + bytes.length;

@@ -21,6 +21,8 @@ const GAME_KEY = `${APP_ID}.game.v2`;
 const OLD_STORAGE_KEY = `${APP_ID}.saved.v1`;
 // Typing a wager saves once typing pauses for this long (ms).
 const INPUT_SAVE_DELAY = 500;
+// Wide equations are refitted once resizing pauses for this long (ms).
+const RESIZE_DELAY = 100;
 const PREFS_KEY = `${APP_ID}.prefs.v1`;
 // What the board shows after a correct answer: 'none' (straight back to the
 // board), 'answer' (the response) or 'solution' (response and worked solution).
@@ -96,9 +98,13 @@ function init() {
   $('#file-input').addEventListener('change', onFileChosen);
   setUpDropZone($('#own-game'));
   $('#preview').addEventListener('toggle', renderPreview);
+  let resizeTimer;
   window.addEventListener('resize', () => {
-    fitWideMath($('#preview-body'));
-    fitWideMath($('#host-main'));
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      fitWideMath($('#preview-body'));
+      fitWideMath($('#host-main'));
+    }, RESIZE_DELAY);
   });
 
   $('#team-list').addEventListener('input', (e) => {
@@ -788,12 +794,22 @@ function publicState() {
 }
 
 // ---------------------------------------------------------------------------
-// Game actions. Each changes `state`; act() then saves, redraws and broadcasts.
+// Game actions. Each changes `state`; act() then saves, redraws and
+// broadcasts. An action that changes nothing returns false; one that can't
+// go ahead because of what the host typed returns a message to show under
+// the form instead (and changes nothing).
 
 function act(fn, ...args) {
   if (!state) return;
-  if (fn(...args) === false) return;
+  const result = fn(...args);
+  if (typeof result === 'string') return showFormError(result);
+  if (result === false) return;
   commit();
+}
+
+function showFormError(message) {
+  const box = $('#form-error');
+  if (box) box.textContent = message;
 }
 
 function commit() {
@@ -848,17 +864,10 @@ function pickDDTeam(i) {
 
 function startDD() {
   const a = state.active;
-  const errBox = $('#form-error');
-  if (a.ddPick === null) {
-    errBox.textContent = 'Choose the team that picked the Double Down.';
-    return false;
-  }
+  if (a.ddPick === null) return 'Choose the team that picked the Double Down.';
   const max = ddMaxWager(a.ddPick);
   const w = parseWager(a.wagerDraft);
-  if (w === null || w > max) {
-    errBox.textContent = `Enter a whole-number wager from 0 to ${formatScore(max)}.`;
-    return false;
-  }
+  if (w === null || w > max) return `Enter a whole-number wager from 0 to ${formatScore(max)}.`;
   pushHistory();
   a.ddTeam = a.ddPick;
   a.wager = w;
@@ -943,10 +952,7 @@ function showFinalClue() {
       continue;
     }
     const w = parseWager(f.wagerDrafts[i]);
-    if (w === null || w > max) {
-      $('#form-error').textContent = `${state.teams[i].name}: enter a whole-number wager from 0 to ${formatScore(max)}.`;
-      return false;
-    }
+    if (w === null || w > max) return `${state.teams[i].name}: enter a whole-number wager from 0 to ${formatScore(max)}.`;
     wagers.push(w);
   }
   pushHistory();
@@ -1017,7 +1023,7 @@ function onMainInput(e) {
   const t = e.target;
   if (t.dataset.ddWager !== undefined) state.active.wagerDraft = t.value;
   if (t.dataset.finalWager !== undefined) state.final.wagerDrafts[Number(t.dataset.finalWager)] = t.value;
-  $('#form-error') && ($('#form-error').textContent = '');
+  showFormError('');
   saveSoon();
 }
 
@@ -1065,9 +1071,10 @@ function renderSide() {
       </div>`
     )
     .join('');
+  const left = remainingClues();
   $('#host-side').innerHTML = `
     <h2>Scores</h2>${rows}
-    <div class="side-meta">${remainingClues()} clue${remainingClues() === 1 ? '' : 's'} left on the board</div>
+    <div class="side-meta">${left} clue${left === 1 ? '' : 's'} left on the board</div>
     <label class="side-option">
       <span>After a correct answer, the board shows:</span>
       <select id="side-after-correct">

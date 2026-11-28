@@ -13,6 +13,22 @@ export function mathAvailable() {
   return mathJax() !== null;
 }
 
+// MathJax loads from the internet after the page (see mathjax-config.js).
+// Resolves true once it has started up, or false if it hasn't loaded
+// within timeoutMs (no connection, or the CDN refused).
+export function whenMathLoaded(timeoutMs = 15000) {
+  const started = Date.now();
+  return new Promise((resolve) => {
+    const check = () => {
+      const M = mathJax();
+      if (M) return M.startup.promise.then(() => resolve(true), () => resolve(false));
+      if (Date.now() - started >= timeoutMs) return resolve(false);
+      setTimeout(check, 100);
+    };
+    check();
+  });
+}
+
 function enqueue(task) {
   queue = queue.then(async () => {
     const M = mathJax();

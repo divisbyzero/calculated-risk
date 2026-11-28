@@ -179,8 +179,6 @@ kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4p
 .game-option-title { font-weight: 600; }
 .game-option-desc { font-size: 13px; color: var(--muted); }
 
-.file-btn { position: relative; overflow: hidden; display: inline-block; }
-.file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 
 #load-status:not(:empty) { margin-top: 14px; }
 

@@ -6,7 +6,7 @@ import { zip } from './zip.js';
 import { IMAGE_EXTS, extensionOf } from './util.js';
 
 // The starter game, offered for download on every page.
-export const TEMPLATE_GAME = 'template/template.tex';
+const TEMPLATE_GAME = 'template/template.tex';
 
 // ---------------------------------------------------------------------------
 // Images. Each \includegraphics path maps to { url } or { error }. A path
@@ -72,7 +72,7 @@ export function normalizePath(path) {
 // \usepackage{calculatedrisk}, so the folder compiles on its own. The same .zip
 // can be loaded back into the app (it accepts either form, and ignores
 // calculatedrisk.sty). Returns the pictures that couldn't be found.
-export async function downloadGame(file) {
+async function downloadGame(file) {
   const folder = file.includes('/') ? file.slice(0, file.lastIndexOf('/') + 1) : '';
   const get = async (url) => {
     const res = await fetch(url, { cache: 'no-cache' });
@@ -125,7 +125,7 @@ export function setUpTemplateButtons(root = document) {
   }
 }
 
-export function saveBlob(blob, name) {
+function saveBlob(blob, name) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

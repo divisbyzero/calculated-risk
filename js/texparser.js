@@ -60,8 +60,6 @@ const KNOWN_PACKAGES = new Set([
   'fontenc', 'lmodern', 'stmaryrd', 'esvect', 'accents', 'cancel',
 ]);
 
-// options.packages: { name: contents of name.sty } for packages the app
-// could load. Their macros are made available to MathJax.
 // The image paths used by \includegraphics in a game file, in order.
 export function imagesUsed(source) {
   const text = stripComments(String(source));
@@ -69,6 +67,8 @@ export function imagesUsed(source) {
   return [...new Set([...text.matchAll(re)].map((m) => m[1].trim()))];
 }
 
+// options.packages: { name: contents of name.sty } for packages the app
+// could load. Their macros are made available to MathJax.
 // options.images: a Map from each \includegraphics path to { url } or
 // { error }. Without it, paths are used as written.
 export function parseGame(source, options = {}) {
@@ -79,12 +79,18 @@ export function parseGame(source, options = {}) {
 
   const text = stripComments(String(source).replace(/\r\n?/g, '\n'));
 
+  // Line numbers for messages: the offsets where lines start, found once.
+  const lineStarts = [0];
+  for (let k = 0; k < text.length; k++) if (text.charCodeAt(k) === 10) lineStarts.push(k + 1);
   const lineOf = (offset) => {
-    let n = 1;
-    for (let k = 0; k < offset && k < text.length; k++) {
-      if (text.charCodeAt(k) === 10) n++;
+    let lo = 0;
+    let hi = lineStarts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (lineStarts[mid] <= offset) lo = mid;
+      else hi = mid - 1;
     }
-    return n;
+    return lo + 1;
   };
   const at = (msg, off) => (off == null ? msg : `Line ${lineOf(off)}: ${msg}`);
   const err = (msg, off) => errors.push(at(msg, off));

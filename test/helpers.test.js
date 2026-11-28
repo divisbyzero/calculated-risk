@@ -38,6 +38,16 @@ describe('zip and unzip', () => {
     assert.equal(await file.text(), text);
   });
 
+  test('give every file rw-r--r-- permissions', async () => {
+    const buf = new Uint8Array(await zip([{ path: 'a.tex', data: 'x' }, { path: 'b.sh', data: 'y' }]).arrayBuffer());
+    const view = new DataView(buf.buffer);
+    const modes = [];
+    for (let p = 0; p < buf.length - 4; p++) {
+      if (view.getUint32(p, true) === 0x02014b50) modes.push((view.getUint32(p + 38, true) >>> 16).toString(8));
+    }
+    assert.deepEqual(modes, ['100644', '100644']);
+  });
+
   test('reject something that isn’t a zip', async () => {
     await assert.rejects(unzip(new Blob(['not a zip at all, just some text'])), /isn’t a zip file/);
   });

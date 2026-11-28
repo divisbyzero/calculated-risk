@@ -257,6 +257,25 @@ describe('parseGame: errors', () => {
     ]);
   });
 
+  test('line numbers are right throughout the file, with any line endings', () => {
+    const body = [category('A'), category('B', 4), category('C').replace('\\response\n  Response 5.', ''), FINAL].join('\n\n\n');
+    for (const nl of ['\n', '\r\n']) {
+      const src = gameSource({ body }).replace(/\n/g, nl);
+      const lf = src.replace(/\r\n/g, '\n');
+      const { errors } = parseGame(src);
+      const clueC5 = lf.indexOf('\\begin{clue}', lf.indexOf('Clue 5.', lf.indexOf('{category}{C}')) - 20);
+      assert.deepEqual(errors, [
+        `Line ${lf.slice(0, clueC5).split('\n').length}: No \\response found (category "C", 500 clue). Write the clue, then \\response, then the correct response.`,
+        `Line ${lineOf(lf, '{category}{B}')}: Category "B" has 4 clues; each category needs exactly 5.`,
+      ]);
+    }
+  });
+
+  test('a problem on the first line', () => {
+    const { errors } = parseGame('\\begin{clue}x\\end{clue}');
+    assert.ok(errors[0].startsWith('Line 1: '), errors[0]);
+  });
+
   test('a clue outside of a category', () => {
     const src = gameSource({ body: category('A') + '\n' + clue(9) + '\n' + FINAL });
     const { errors } = parseGame(src);
