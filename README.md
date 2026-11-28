@@ -276,6 +276,20 @@ delete its `calculatedrisk.sty`, and change the line back to
 | `js/util.js` | Small shared helpers (escaping text, formatting scores) |
 | `img/favicon.svg` | Site icon |
 | `games/` | Built-in games, the shared `calculatedrisk.sty`, and the template |
+| `test/`, `package.json` | Automated tests (no dependencies; see below) |
+
+## Tests
+
+The tests cover the game-file parser, the built-in games (each must load
+with no errors or warnings, and every picture it uses must exist), and the
+zip and helper code. They need Node.js 22 or newer and nothing else:
+
+```sh
+npm test
+```
+
+Run them after changing anything in `js/` or `games/`. A test marked `todo`
+documents a known bug; it is reported but doesn't fail the run.
 
 ## License
 

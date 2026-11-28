@@ -1,0 +1,12 @@
+{
+  "name": "calculated-risk",
+  "private": true,
+  "type": "module",
+  "description": "A math review game for the classroom. No build step; package.json only runs the tests.",
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
