@@ -36,7 +36,9 @@ python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
 Then open <http://127.0.0.1:8000> in a current Chrome, Edge, Firefox or
-Safari (15.4 or newer). The server is only reachable from this computer.
+Safari. The server is only reachable from this computer. (The game itself
+runs in Safari 15.4 and later; loading a zipped game needs Safari 16.4,
+Chrome or Edge 103, or Firefox 113.)
 
 ## Putting it online
 
@@ -141,8 +143,8 @@ comment saying which.
 ```
 
 - **Board size:** any number of categories, with 5 clues each. The board
-  resizes to fit. Clues are worth
-  100–500 **by position**, so you can reorder them by moving blocks around.
+  resizes to fit. Clues are worth 100–500 **by position**, so you can reorder
+  them by moving blocks around.
 - **Options on a clue**, combined with commas:
   - `doubledown` makes it a Double Down.
   - `write` or `say` tells players whether they must write their response
@@ -184,8 +186,8 @@ right-click → **Send to → Compressed (zipped) folder**) and load the `.zip`.
 From Overleaf, use **Menu → Download → Source**. The app finds the game file
 and pictures inside and ignores everything else, such as PDFs, TikZ sources
 and `calculatedrisk.sty`. Selecting the `.tex` file and its pictures together
-also works. The app lists any problems with line numbers, and **Preview every
-clue and response** shows everything rendered. Games with pictures are saved
+also works. The app lists any problems with line numbers, and **Preview the clues
+and responses** shows everything rendered. Games with pictures are saved
 for **Resume** like any other; if the browser can't save a game (for
 example, because its storage is turned off), the host page says so.
 
@@ -255,24 +257,26 @@ delete its `calculatedrisk.sty`, and change the line back to
 
 `js/config.js` holds the settings you might want to change:
 
-- `BOARD`: the number of categories and clues, and the value step. Set
-  `enforceStandardSize` to `false` to allow boards of any size.
+- `BOARD`: the number of clues in a category and what each row is worth.
+  Set `enforceStandardSize` to `false` to allow categories of different
+  lengths.
 - `FINAL_MUSIC`: an optional YouTube video played during Fermat's Last Round
   (off by default), and whether it starts on its own. Leave `youtubeId: ''`
   to keep it off.
-- `TEAMS`: the team names the setup screen starts with, the most teams it
-  allows, and the longest name.
-- `MATHJAX_MACROS`: on-screen versions of macros that MathJax can't run from
-  their LaTeX definitions. With `always: true`, one is defined even when the
-  game doesn't define it.
-- `GAME_NAME` and `FINAL_NAME`: the app's name and the final round's name as
-  the app shows them. (The HTML pages, the guide and `calculatedrisk.sty`
-  spell them out separately.)
-- `APP_ID`: the prefix for what the app stores in the browser. Changing it
-  makes the app forget saved games and preferences.
+- `TEAMS`: the starting team names, how many teams you can add, and how
+  long a name can be.
+- `MATHJAX_MACROS`: screen versions of macros that MathJax can't run from
+  their LaTeX definitions. One marked `always: true` is there even if the
+  game never defines it.
+- `GAME_NAME` and `FINAL_NAME`: what the app calls itself and the final
+  round. The HTML pages, the guide and `calculatedrisk.sty` have their own
+  copies, so a rename means changing those too.
+- `APP_ID`: the prefix on everything the app keeps in the browser. Change it
+  and the app forgets saved games and preferences.
 
-The MathJax version is set in `js/mathjax-config.js`, together with the
-file's integrity hash; change both together (the file explains how).
+To upgrade MathJax, edit `js/mathjax-config.js`. It holds the version and
+the file's integrity hash, which have to change together; the comment at the
+top shows how to get the new hash.
 
 ## Files
 
@@ -282,31 +286,31 @@ file's integrity hash; change both together (the file explains how).
 | `host.html`, `css/host.css`, `js/host.js` | Host window: setup, loading files, saving, and drawing the game screens |
 | `js/game.js` | The rules: game state, scoring, Double Down, Fermat's Last Round, undo, and what the board may see |
 | `board.html`, `css/board.css`, `js/board.js` | Projector window: display only |
-| `css/shared.css` | Styles for clue content, used by both windows |
+| `css/shared.css` | Colors and clue styles used by both windows |
 | `js/texparser.js` | Reads `.tex` game files and reports problems |
 | `js/files.js`, `js/zip.js` | Finding a game's pictures; reading and writing `.zip` files |
-| `js/config.js` | Board size, the Fermat's Last Round music, and MathJax macros |
+| `js/config.js` | Settings (see above) |
 | `js/sync.js` | Connects the two windows (BroadcastChannel) |
 | `js/storage.js` | Keeps a running game in IndexedDB so it can be resumed |
 | `js/math.js`, `js/mathjax-config.js` | Loading and setting up MathJax, typesetting, and fitting wide equations |
-| `js/util.js` | Small shared helpers (escaping text, formatting scores) |
+| `js/util.js` | Small shared helpers: escaping text, formatting scores, ranking teams, picture types |
 | `img/favicon.svg` | Site icon |
-| `games/` | Built-in games, the shared `calculatedrisk.sty`, and the template |
-| `test/`, `package.json` | Automated tests (no dependencies; see below) |
+| `games/` | Built-in games, the shared `calculatedrisk.sty`, the template, and the figure script |
+| `test/`, `package.json` | Automated tests (see below) |
 
 ## Tests
 
-The tests cover the game-file parser, the rules of play (scoring, wagers,
-undo, and that the board never sees a response before it's revealed), the
-built-in games (each must load with no errors or warnings, and every
-picture it uses must exist), and the zip and helper code. They need Node.js 22 or newer and nothing else:
+The tests check the game-file parser, the rules of play (scoring, wagers,
+undo, and that the board never shows a response before it's revealed), the
+built-in games (each must load cleanly, with all its pictures present), and
+the zip and helper code. They need Node.js 22 or newer and nothing else:
 
 ```sh
 npm test
 ```
 
 Run them after changing anything in `js/` or `games/`. A test marked `todo`
-documents a known bug; it is reported but doesn't fail the run.
+records a known bug: it's reported, but it doesn't fail the run.
 
 ## License
 

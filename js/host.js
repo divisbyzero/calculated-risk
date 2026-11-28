@@ -6,7 +6,7 @@ import { isImageFile, imageCandidates, imageFormatError, findImagesOnServer, nor
 import { openChannel, syncSupported, MSG, BOARD_TIMEOUT, STATUS_INTERVAL } from './sync.js';
 import { setMathHTML, setMacros, mathAvailable, fitWideMath } from './math.js';
 import { unzip } from './zip.js';
-import { FINAL_MUSIC, FINAL_NAME, APP_ID, TEAMS } from './config.js';
+import { FINAL_MUSIC, FINAL_NAME, GAME_NAME, APP_ID, TEAMS } from './config.js';
 import { escapeHtml, formatScore, rankTeams, IMAGE_EXTS } from './util.js';
 import * as Game from './game.js';
 import { normalizeSettings, DEFAULT_SETTINGS, clueAt, remainingClues, ddMaxWager, finalMaxWager, showSolutions } from './game.js';
@@ -34,6 +34,9 @@ let state = null; // the running game
 let history = []; // snapshots for Undo
 let gameId = null; // ties the saved scores to the stored game
 let saveTimer = null;
+// IndexedDB writes and deletes run one after another, in the order they
+// were asked for, so a slow delete can't land after the next game's write.
+let storageQueue = Promise.resolve();
 let warnedNotSaved = false;
 let boardWindow = null;
 let boardLastSeen = 0;
@@ -482,8 +485,7 @@ function startGame() {
   gameId = newGameId();
   warnedNotSaved = false;
   // storeGame replaces the stored game, and commit() the saved scores. An
-  // old-style save could hold megabytes of pictures, so remove it. (Not
-  // clearSaved(): its IndexedDB delete could land after storeGame's write.)
+  // old-style save could hold megabytes of pictures, so remove it.
   removeLocal(OLD_STORAGE_KEY);
   storeGame(gameId, g);
   commit();
@@ -510,7 +512,7 @@ async function storeGame(id, game) {
     /* ignore */
   }
   try {
-    await putStoredGame({ id, game });
+    await queueStorage(() => putStoredGame({ id, game }));
     return;
   } catch {
     /* no IndexedDB (or it failed): try localStorage */
@@ -522,9 +524,15 @@ async function storeGame(id, game) {
   }
 }
 
+function queueStorage(op) {
+  const run = storageQueue.then(op);
+  storageQueue = run.catch(() => {});
+  return run;
+}
+
 async function loadStoredGame(id) {
   try {
-    const rec = await getStoredGame();
+    const rec = await queueStorage(getStoredGame);
     if (rec && rec.id === id) return rec.game;
   } catch {
     /* try localStorage */
@@ -571,7 +579,7 @@ function clearSaved() {
   clearTimeout(saveTimer);
   saveTimer = null;
   for (const key of [STORAGE_KEY, GAME_KEY, OLD_STORAGE_KEY]) removeLocal(key);
-  deleteStoredGame().catch(() => {});
+  queueStorage(deleteStoredGame).catch(() => {});
 }
 
 // The saved scores and board, from this version or an older one (which also
@@ -795,7 +803,7 @@ function showSetup() {
   $('#btn-undo').hidden = true;
   $('#btn-final').hidden = true;
   $('#btn-new').hidden = true;
-  $('#topbar-title').innerHTML = '<a href="./" class="topbar-home">Calculated Risk</a> <span class="muted">Host</span>';
+  $('#topbar-title').innerHTML = `<a href="./" class="topbar-home">${escapeHtml(GAME_NAME)}</a> <span class="muted">Host</span>`;
 }
 
 function showGame() {
