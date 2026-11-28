@@ -1,8 +1,9 @@
 // The projector window. It only displays what the host window sends it.
 
-import { openChannel } from './sync.js';
+import { openChannel, MSG, PING_INTERVAL } from './sync.js';
 import { setMathHTML, setMacros, fitWideMath, hasWideMath, clearWideMath } from './math.js';
 import { escapeHtml, formatScore, rankTeams } from './util.js';
+import { GAME_NAME, FINAL_NAME } from './config.js';
 
 const main = document.getElementById('main');
 const scores = document.getElementById('scores');
@@ -11,14 +12,14 @@ let pub = { view: 'waiting' };
 let mainKey = null;
 
 const channel = openChannel((msg) => {
-  if (msg && msg.type === 'state') {
+  if (msg && msg.type === MSG.state) {
     pub = msg.state;
     render();
   }
 });
 
-channel.send({ type: 'hello' });
-setInterval(() => channel.send({ type: 'ping' }), 1500);
+channel.send({ type: MSG.hello });
+setInterval(() => channel.send({ type: MSG.ping }), PING_INTERVAL);
 
 render();
 
@@ -89,14 +90,14 @@ function buildMain() {
     case 'final-category':
       html = `
         <div class="screen">
-          <div class="screen-label">FERMAT’S LAST ROUND</div>
+          <div class="screen-label">${FINAL_NAME.toUpperCase()}</div>
           <div class="screen-body" data-fit-max="0.12" data-fit-min="0.03">
             <div class="fit-inner clue-content"><div class="final-cat">${pub.final.category}</div></div>
           </div>
         </div>`;
       break;
     case 'final-clue': {
-      const label = 'FERMAT’S LAST ROUND';
+      const label = FINAL_NAME.toUpperCase();
       html = pub.final.response
         ? answerHtml(label, pub.final.response, pub.final.solution)
         : `
@@ -113,7 +114,7 @@ function buildMain() {
     default:
       html = `
         <div class="screen title-screen">
-          <div class="big-word clue-content">${pub.title || 'Calculated Risk'}</div>
+          <div class="big-word clue-content">${pub.title || escapeHtml(GAME_NAME)}</div>
           <div class="title-sub">Waiting for the host&hellip;</div>
         </div>`;
   }
@@ -188,7 +189,7 @@ function resultsHtml() {
   return `
     <div class="screen">
       <div class="screen-label">FINAL SCORES</div>
-      <div style="margin:auto">
+      <div class="results">
         <div class="winner-line">${line}</div>
         <div class="standings">${rows}</div>
       </div>

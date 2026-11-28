@@ -5,7 +5,9 @@
 // (about 5 MB). The scores and board, which change all the time but are
 // small, are saved to localStorage by host.js.
 
-const DB_NAME = 'calculated-risk';
+import { APP_ID } from './config.js';
+
+const DB_NAME = APP_ID;
 const STORE = 'games';
 const KEY = 'current'; // only one game is kept
 

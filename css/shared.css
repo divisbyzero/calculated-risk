@@ -1,4 +1,16 @@
-/* Styles for clue content, used by both the host and the board. */
+/* Styles used by both the host and the board: shared colors, and clue
+   content. */
+
+/* The board's colors, which the host's small copy of the board uses too,
+   and the write/say badge colors. (landing.css repeats the board's navy
+   and gold under the same names.) */
+:root {
+  --navy: #0b1a8f;
+  --navy-light: #1a2fc0;
+  --board-gold: #ffcc33;
+  --mode-write: #e67e22;
+  --mode-say: #1e8449;
+}
 
 .tex-sc { font-variant: small-caps; }
 .tex-sf { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; }

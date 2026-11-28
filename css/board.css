@@ -1,7 +1,7 @@
 :root {
-  --blue: #0b1a8f;
-  --blue-light: #1a2fc0;
-  --gold: #ffcc33;
+  --blue: var(--navy);
+  --blue-light: var(--navy-light);
+  --gold: var(--board-gold);
   --red: #ff7070;
   --gap: 1.1vmin;
   --radius: 1.6vmin;
@@ -175,8 +175,8 @@ body.idle { cursor: none; }
 }
 
 .mode-icon { font-size: 9vh; line-height: 1; }
-.mode-badge.mode-write { background: #e67e22; }
-.mode-badge.mode-say { background: #1e8449; }
+.mode-badge.mode-write { background: var(--mode-write); }
+.mode-badge.mode-say { background: var(--mode-say); }
 
 /* Pictures: text on the left, pictures on the right */
 
@@ -317,6 +317,8 @@ body.idle { cursor: none; }
 }
 
 /* ---- Results ---- */
+
+.results { margin: auto; }
 
 .standings {
   margin: auto;

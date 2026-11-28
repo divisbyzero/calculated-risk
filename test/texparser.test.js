@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseGame, packagesUsed, imagesUsed, convertTex, loadsCalculatedRisk } from '../js/texparser.js';
-import { BOARD } from '../js/config.js';
+import { parseGame, packagesUsed, imagesUsed, convertTex, loadsCalculatedRisk, GAME_FORMAT } from '../js/texparser.js';
+import { BOARD, MATHJAX_MACROS } from '../js/config.js';
 
 // ---------------------------------------------------------------------------
 // Helpers for building small game files
@@ -109,6 +109,7 @@ describe('parseGame: a valid game', () => {
   });
 
   test('reads the title, categories and stats', () => {
+    assert.equal(game.format, GAME_FORMAT);
     assert.equal(game.title, 'Test Game');
     assert.deepEqual(game.categories.map((c) => c.nameText), ['A', 'B']);
     assert.equal(game.rows, 5);
@@ -347,6 +348,18 @@ describe('parseGame: macros', () => {
   test('\\vv is always defined', () => {
     const { game } = parseGame(gameSource());
     assert.ok(game.macros.includes('\\newcommand{\\vv}[1]{\\overrightarrow{#1}}'));
+  });
+
+  test('a MathJax replacement without always: true is used only when the game defines the macro', () => {
+    MATHJAX_MACROS.zz = { def: '\\newcommand{\\zz}{Z}' };
+    try {
+      assert.ok(!parseGame(gameSource()).game.macros.includes('\\zz'));
+      const { game } = parseGame(gameSource({ preamble: '\\newcommand{\\zz}{\\csname weird\\endcsname}' }));
+      assert.ok(game.macros.includes('\\newcommand{\\zz}{Z}'));
+      assert.ok(!game.macros.includes('weird'));
+    } finally {
+      delete MATHJAX_MACROS.zz;
+    }
   });
 
   test('a bad macro name is an error', () => {

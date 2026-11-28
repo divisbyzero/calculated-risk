@@ -6,7 +6,7 @@
 //
 // Errors stop a game from starting; warnings are shown but don't.
 
-import { BOARD, clueValue, MATHJAX_MACROS } from './config.js';
+import { BOARD, clueValue, MATHJAX_MACROS, GAME_NAME, FINAL_NAME } from './config.js';
 import { escapeHtml } from './util.js';
 
 const MATH_ENVS = new Set([
@@ -14,6 +14,12 @@ const MATH_ENVS = new Set([
   'multline', 'multline*', 'alignat', 'alignat*', 'flalign', 'flalign*',
   'eqnarray', 'eqnarray*', 'displaymath', 'math',
 ]);
+
+// The version of the game object parseGame returns. Saved games carry it,
+// so a game saved by a version of the app that built games differently
+// isn't resumed into code that expects something else. Bump it whenever
+// the game object changes shape (a field renamed, removed or reinterpreted).
+export const GAME_FORMAT = 1;
 
 // Private-use characters used as markers while converting text.
 const PH_OPEN = '';
@@ -116,8 +122,8 @@ export function parseGame(source, options = {}) {
     }
   }
   parseMacros(text.slice(0, preEnd), err).forEach(({ name: n, def }) => macros.set(n, def));
-  for (const [n, def] of Object.entries(MATHJAX_MACROS)) {
-    if (n === 'vv' || macros.has(n)) macros.set(n, def);
+  for (const [n, { def, always }] of Object.entries(MATHJAX_MACROS)) {
+    if (always || macros.has(n)) macros.set(n, def);
   }
   const macroNames = new Set(macros.keys());
   const defs = [...macros.values()];
@@ -150,9 +156,9 @@ export function parseGame(source, options = {}) {
     }
   }
   if (!titleText) {
-    warn('No \\gametitle{...} found; the game will be called "Calculated Risk".');
-    titleText = 'Calculated Risk';
-    titleHtml = 'Calculated Risk';
+    warn(`No \\gametitle{...} found; the game will be called "${GAME_NAME}".`);
+    titleText = GAME_NAME;
+    titleHtml = escapeHtml(GAME_NAME);
   }
 
   // Categories and Fermat’s Last Round
@@ -193,7 +199,7 @@ export function parseGame(source, options = {}) {
 
     const e = text.indexOf(endTag, g.end);
     if (e < 0 || e > bodyEnd) {
-      err(`Missing ${endTag} for the ${kind === 'final' ? 'Fermat’s Last Round' : 'category'} that starts here.`, m.index);
+      err(`Missing ${endTag} for the ${kind === 'final' ? FINAL_NAME : 'category'} that starts here.`, m.index);
       break;
     }
     const nested = /\\begin\{(category|final)\}/g;
@@ -206,17 +212,17 @@ export function parseGame(source, options = {}) {
     }
 
     const nameText = g.content.trim();
-    if (!nameText) err(`The ${kind === 'final' ? 'Fermat’s Last Round category' : 'category name'} is empty.`, m.index);
+    if (!nameText) err(`The ${kind === 'final' ? `${FINAL_NAME} category` : 'category name'} is empty.`, m.index);
     const nameHtml = convert(nameText, g.start);
 
     if (kind === 'category') {
       const clues = parseClues(text, g.end, e, nameText || `#${categories.length + 1}`, { err, warn, convert, lineOf });
       categories.push({ nameText, nameHtml, line: lineOf(m.index), clues });
     } else if (final) {
-      warn('More than one Fermat’s Last Round found; using the first one.', m.index);
+      warn(`More than one ${FINAL_NAME} found; using the first one.`, m.index);
     } else {
-      const parts = splitResponse(text, g.end, e, 'Fermat’s Last Round', m.index, { err, convert });
-      const { mode } = parseClueOptions(finalOpts, 'Fermat’s Last Round', m.index, { err, warn }, false);
+      const parts = splitResponse(text, g.end, e, FINAL_NAME, m.index, { err, convert });
+      const { mode } = parseClueOptions(finalOpts, FINAL_NAME, m.index, { err, warn }, false);
       final = { categoryText: nameText, categoryHtml: nameHtml, mode, ...parts };
     }
     re.lastIndex = e + endTag.length;
@@ -242,10 +248,11 @@ export function parseGame(source, options = {}) {
     warn('No Double Down is marked. To add one, write \\begin{clue}[doubledown].');
   }
   if (!final) {
-    warn('No Fermat’s Last Round found. Add \\begin{final}{Category} ... \\response ... \\end{final} to include one.');
+    warn(`No ${FINAL_NAME} found. Add \\begin{final}{Category} ... \\response ... \\end{final} to include one.`);
   }
 
   const game = {
+    format: GAME_FORMAT,
     title: titleText,
     titleHtml,
     macros: defs.join(''),

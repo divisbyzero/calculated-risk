@@ -1,12 +1,12 @@
 // The host (professor) window. It owns the game state and sends the board
 // window what it should display.
 
-import { parseGame, packagesUsed, imagesUsed, loadsCalculatedRisk } from './texparser.js';
+import { parseGame, packagesUsed, imagesUsed, loadsCalculatedRisk, GAME_FORMAT } from './texparser.js';
 import { isImageFile, imageCandidates, imageFormatError, findImagesOnServer, normalizePath, downloadGameFromButton, setUpTemplateButtons } from './files.js';
-import { openChannel, syncSupported } from './sync.js';
+import { openChannel, syncSupported, MSG, BOARD_TIMEOUT, STATUS_INTERVAL } from './sync.js';
 import { setMathHTML, setMacros, mathAvailable, fitWideMath } from './math.js';
 import { unzip } from './zip.js';
-import { FINAL_MUSIC } from './config.js';
+import { FINAL_MUSIC, FINAL_NAME, APP_ID, TEAMS } from './config.js';
 import { escapeHtml, formatScore, rankTeams, IMAGE_EXTS } from './util.js';
 import { putStoredGame, getStoredGame, deleteStoredGame } from './storage.js';
 
@@ -16,12 +16,12 @@ import { putStoredGame, getStoredGame, deleteStoredGame } from './storage.js';
 // same gameId, so a leftover copy of another game is never resumed by
 // mistake. Saves from before this split (OLD_STORAGE_KEY) held everything
 // in one localStorage entry; they can still be resumed.
-const STORAGE_KEY = 'calculated-risk.saved.v2';
-const GAME_KEY = 'calculated-risk.game.v2';
-const OLD_STORAGE_KEY = 'calculated-risk.saved.v1';
+const STORAGE_KEY = `${APP_ID}.saved.v2`;
+const GAME_KEY = `${APP_ID}.game.v2`;
+const OLD_STORAGE_KEY = `${APP_ID}.saved.v1`;
 // Typing a wager saves once typing pauses for this long (ms).
 const INPUT_SAVE_DELAY = 500;
-const PREFS_KEY = 'calculated-risk.prefs.v1';
+const PREFS_KEY = `${APP_ID}.prefs.v1`;
 // What the board shows after a correct answer: 'none' (straight back to the
 // board), 'answer' (the response) or 'solution' (response and worked solution).
 const DEFAULT_SETTINGS = { afterCorrect: 'solution' };
@@ -41,7 +41,7 @@ const MAX_HISTORY = 200;
 const $ = (sel) => document.querySelector(sel);
 
 let loaded = null; // { game, errors, warnings, source } for the setup screen
-let teamNames = ['Leonhard Euler', 'Emmy Noether', 'Srinivasa Ramanujan'];
+let teamNames = [...TEAMS.defaultNames];
 let state = null; // the running game
 let history = []; // snapshots for Undo
 let gameId = null; // ties the saved scores to the stored game
@@ -145,7 +145,7 @@ function init() {
     if (saveTimer) save();
   });
 
-  setInterval(renderBoardStatus, 2000);
+  setInterval(renderBoardStatus, STATUS_INTERVAL);
   broadcast();
 }
 
@@ -383,7 +383,7 @@ function renderLoadStatus() {
   const s = game.stats;
   const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
   const parts = [plural(s.categories, 'category', 'categories'), plural(s.clues, 'clue'), plural(s.doubleDowns, 'Double Down')];
-  parts.push(game.final ? 'Fermat’s Last Round' : 'no Fermat’s Last Round');
+  parts.push(game.final ? FINAL_NAME : `no ${FINAL_NAME}`);
   if (s.solutions) parts.push(plural(s.solutions, 'worked solution'));
   let html = `
     <div class="${errors.length ? 'load-bad' : 'load-ok'}">
@@ -414,7 +414,7 @@ function renderPreview() {
     html += '</table>';
   });
   if (g.final) {
-    html += `<h3>Fermat’s Last Round: <span class="clue-content">${g.final.categoryHtml}</span></h3><table>${PREVIEW_COLS}<tr><th></th><th>Clue</th><th>Response</th></tr>
+    html += `<h3>${FINAL_NAME}: <span class="clue-content">${g.final.categoryHtml}</span></h3><table>${PREVIEW_COLS}<tr><th></th><th>Clue</th><th>Response</th></tr>
       <tr><td>${modeTag(g.final)}</td><td class="clue-content">${g.final.clueHtml}</td><td class="clue-content">${responseCell(g.final)}</td></tr></table>`;
   }
   const body = $('#preview-body');
@@ -455,12 +455,12 @@ function renderTeamInputs() {
     .map(
       (name, i) => `
       <div class="team-input-row">
-        <input type="text" value="${escapeHtml(name)}" data-index="${i}" maxlength="40" aria-label="Team ${i + 1} name">
+        <input type="text" value="${escapeHtml(name)}" data-index="${i}" maxlength="${TEAMS.maxNameLength}" aria-label="Team ${i + 1} name">
         <button class="btn small" data-remove="${i}" ${teamNames.length <= 1 ? 'disabled' : ''}>Remove</button>
       </div>`
     )
     .join('');
-  $('#btn-add-team').disabled = teamNames.length >= 8;
+  $('#btn-add-team').disabled = teamNames.length >= TEAMS.max;
   updateStartButton();
 }
 
@@ -621,11 +621,9 @@ async function resumeGame() {
   try {
     const old = !saved.gameId; // a save from before the game was stored separately
     const game = old ? saved.state.game : await loadStoredGame(saved.gameId);
-    if (!game) {
-      alert('The saved game’s clues couldn’t be found, so it can’t be resumed. Load the game again to start over.');
-      clearSaved();
-      $('#resume-card').hidden = true;
-      return;
+    if (!game) return abandonSaved('The saved game’s clues couldn’t be found, so it can’t be resumed.');
+    if (!savedGameFits(saved.state, game)) {
+      return abandonSaved('The saved game was made by a different version of this app, so it can’t be resumed.');
     }
     state = { ...saved.state, game };
     state.settings = normalizeSettings(state.settings);
@@ -638,9 +636,34 @@ async function resumeGame() {
       removeLocal(OLD_STORAGE_KEY);
     }
     commit();
+  } catch (err) {
+    // Something in the save didn't match what this version expects.
+    console.error('Resume failed:', err);
+    state = null;
+    history = [];
+    gameId = null;
+    showSetup();
+    abandonSaved('The saved game couldn’t be resumed.');
   } finally {
     btn.disabled = false;
   }
+}
+
+function abandonSaved(why) {
+  alert(`${why} Load the game again to start over.`);
+  clearSaved();
+  $('#resume-card').hidden = true;
+}
+
+// Does a saved game match what this version of the app expects? (Saves
+// from before GAME_FORMAT existed are format 1.)
+function savedGameFits(st, game) {
+  if ((game.format ?? 1) !== GAME_FORMAT) return false;
+  if (!Array.isArray(game.categories) || !Number.isInteger(game.rows)) return false;
+  if (!Array.isArray(st.used) || st.used.length !== game.categories.length) return false;
+  return game.categories.every(
+    (c, i) => Array.isArray(c.clues) && Array.isArray(st.used[i]) && st.used[i].length === c.clues.length
+  );
 }
 
 function endGame() {
@@ -683,22 +706,22 @@ function openBoard() {
     boardWindow.focus();
     return;
   }
-  boardWindow = window.open('board.html', 'calculated-risk-board', 'popup=yes,width=1280,height=760');
+  boardWindow = window.open('board.html', `${APP_ID}-board`, 'popup=yes,width=1280,height=760');
   if (!boardWindow) alert('The browser blocked the board window. Allow pop-ups for this site and try again.');
 }
 
 function handleMessage(msg) {
   if (!msg) return;
-  if (msg.type === 'hello' || msg.type === 'ping') {
+  if (msg.type === MSG.hello || msg.type === MSG.ping) {
     const wasConnected = boardConnected();
     boardLastSeen = Date.now();
-    if (msg.type === 'hello') broadcast();
+    if (msg.type === MSG.hello) broadcast();
     if (!wasConnected) renderBoardStatus();
   }
 }
 
 function boardConnected() {
-  return Date.now() - boardLastSeen < 4500;
+  return Date.now() - boardLastSeen < BOARD_TIMEOUT;
 }
 
 function renderBoardStatus() {
@@ -709,7 +732,7 @@ function renderBoardStatus() {
 }
 
 function broadcast() {
-  channel.send({ type: 'state', state: publicState() });
+  channel.send({ type: MSG.state, state: publicState() });
 }
 
 // What the board is allowed to see. Responses are only included once revealed.
@@ -899,7 +922,7 @@ function cancelClue() {
 function startFinal() {
   if (!state.game.final || state.view !== 'board') return false;
   const left = remainingClues();
-  if (left > 0 && !confirm(`There ${left === 1 ? 'is still 1 clue' : `are still ${left} clues`} on the board. Go to Fermat’s Last Round anyway?`)) return false;
+  if (left > 0 && !confirm(`There ${left === 1 ? 'is still 1 clue' : `are still ${left} clues`} on the board. Go to ${FINAL_NAME} anyway?`)) return false;
   pushHistory();
   state.final = {
     wagerDrafts: state.teams.map(() => ''),
@@ -1119,7 +1142,7 @@ function contentHtml() {
     case 'clue': {
       const q = clueAt(a.c, a.r);
       const amount = a.review
-        ? `<span class="amount">${q.value}</span><span class="tag" style="background:var(--muted)">Review</span>`
+        ? `<span class="amount">${q.value}</span><span class="tag tag-review">Review</span>`
         : a.ddTeam !== null
           ? `<span class="tag">Double Down</span><span class="amount">${escapeHtml(state.teams[a.ddTeam].name)} wagered ${formatScore(a.wager)}</span>`
           : `<span class="amount">${q.value}</span>`;
@@ -1130,14 +1153,14 @@ function contentHtml() {
     }
     case 'final-category':
       return `
-        <div class="dd-banner" style="color:var(--blue)">Fermat’s Last Round</div>
+        <div class="dd-banner final-banner">${FINAL_NAME}</div>
         <div class="clue-head"><span class="muted">Category:</span><span class="cat-name clue-content">${g.final.categoryHtml}</span></div>
         <p>The board is showing the category. Enter each team’s wager (a team can wager up to its current score).</p>
         <div id="controls"></div>
         <details class="peek"><summary>Peek at the clue and response</summary>${responseBoxes(g.final)}</details>`;
     case 'final-clue':
       return `
-        <div class="clue-head"><span class="tag" style="background:var(--blue)">Fermat’s Last Round</span><span class="cat-name clue-content">${g.final.categoryHtml}</span></div>
+        <div class="clue-head"><span class="tag tag-final">${FINAL_NAME}</span><span class="cat-name clue-content">${g.final.categoryHtml}</span></div>
         ${finalMusicHtml()}
         ${responseBoxes(g.final)}
         <div id="controls"></div>`;
@@ -1155,9 +1178,9 @@ function finalMusicHtml() {
   const params = new URLSearchParams({ rel: '0', playsinline: '1', autoplay: FINAL_MUSIC.autoplay ? '1' : '0' });
   return `
     <div class="final-music">
-      <div class="box-label">Fermat’s Last Round music</div>
+      <div class="box-label">${FINAL_NAME} music</div>
       <iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?${params}"
-        title="Fermat’s Last Round music" allow="autoplay; encrypted-media; picture-in-picture"
+        title="${FINAL_NAME} music" allow="autoplay; encrypted-media; picture-in-picture"
         referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
     </div>`;
 }
@@ -1191,7 +1214,7 @@ function controlsHtml() {
     case 'board': {
       if (remainingClues() > 0) return '';
       return state.game.final
-        ? `<div class="board-done">All clues are done. <button class="btn primary" data-action="final">Go to Fermat’s Last Round</button></div>`
+        ? `<div class="board-done">All clues are done. <button class="btn primary" data-action="final">Go to ${FINAL_NAME}</button></div>`
         : `<div class="board-done">All clues are done. <button class="btn primary" data-action="new-game">End game</button></div>`;
     }
 
@@ -1257,7 +1280,7 @@ function controlsHtml() {
         .join('');
       return `
         <div class="judge-list">${rows}</div>
-        <div class="actions"><button class="btn primary" data-action="final-clue">Show the Fermat’s Last Round clue</button></div>
+        <div class="actions"><button class="btn primary" data-action="final-clue">Show the ${FINAL_NAME} clue</button></div>
         <div class="form-error" id="form-error"></div>`;
     }
 

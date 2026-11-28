@@ -219,18 +219,19 @@ master copy of `calculatedrisk.sty`:
 games/
   index.json                      the list shown on the host page
   calculatedrisk.sty              shared by every game
+  build-figures.sh                rebuilds a game's pictures from its TikZ sources
   calculus1/
     calculus1.tex                 Sample Game: Single Variable Calculus
   multivariable-calculus/
     multivariable-calculus.tex    Sample Game: Multivariable Calculus
     ant-cube.png, ...             its pictures
-    figures/                      TikZ sources for the pictures, and build.sh
+    figures/                      TikZ sources for the pictures
   calculus2/
     calculus2.tex                 Sample Game: Limits and Integrals
   template/
     template.tex                  the Starter Game, also the downloadable template
     shaded-area.png, right-triangle.png
-    figures/                      TikZ sources for the pictures, and build.sh
+    figures/                      TikZ sources for the pictures
 ```
 
 To add one, put its folder in `games/` and add an entry to
@@ -240,7 +241,8 @@ the same as the game's `\gametitle`. The entries appear on the host page in
 the order they're listed. Built-in games load the shared style with
 `\usepackage{../calculatedrisk}`; pdflatex warns that the package "provides
 calculatedrisk", which is harmless. To rebuild a game's pictures after
-editing a TikZ source, run its `figures/build.sh`.
+editing a TikZ source, run `sh games/build-figures.sh games/GAME-FOLDER`
+(it needs pdflatex and Ghostscript).
 
 **Download** under each game gives a `.zip` of its folder: the `.tex` file,
 the pictures it uses, and a copy of `calculatedrisk.sty`, with the line
@@ -258,8 +260,19 @@ delete its `calculatedrisk.sty`, and change the line back to
 - `FINAL_MUSIC`: an optional YouTube video played during Fermat's Last Round
   (off by default), and whether it starts on its own. Leave `youtubeId: ''`
   to keep it off.
+- `TEAMS`: the team names the setup screen starts with, the most teams it
+  allows, and the longest name.
 - `MATHJAX_MACROS`: on-screen versions of macros that MathJax can't run from
-  their LaTeX definitions.
+  their LaTeX definitions. With `always: true`, one is defined even when the
+  game doesn't define it.
+- `GAME_NAME` and `FINAL_NAME`: the app's name and the final round's name as
+  the app shows them. (The HTML pages, the guide and `calculatedrisk.sty`
+  spell them out separately.)
+- `APP_ID`: the prefix for what the app stores in the browser. Changing it
+  makes the app forget saved games and preferences.
+
+The MathJax version is set in `js/mathjax-config.js`, together with the
+file's integrity hash; change both together (the file explains how).
 
 ## Files
 
@@ -274,7 +287,7 @@ delete its `calculatedrisk.sty`, and change the line back to
 | `js/config.js` | Board size, the Fermat's Last Round music, and MathJax macros |
 | `js/sync.js` | Connects the two windows (BroadcastChannel) |
 | `js/storage.js` | Keeps a running game in IndexedDB so it can be resumed |
-| `js/math.js`, `js/mathjax-config.js` | MathJax setup, typesetting, and fitting wide equations |
+| `js/math.js`, `js/mathjax-config.js` | Loading and setting up MathJax, typesetting, and fitting wide equations |
 | `js/util.js` | Small shared helpers (escaping text, formatting scores) |
 | `img/favicon.svg` | Site icon |
 | `games/` | Built-in games, the shared `calculatedrisk.sty`, and the template |
