@@ -1,10 +1,8 @@
 // The landing page: typeset the sample clue, and download the template.
 
-import { downloadGameFromButton } from './files.js';
+import { setUpTemplateButtons } from './files.js';
 
-document.getElementById('download-template').addEventListener('click', (e) => {
-  downloadGameFromButton('template/template.tex', e.currentTarget);
-});
+setUpTemplateButtons();
 
 // MathJax is told not to typeset the whole page (the code sample has $...$
 // in it), so typeset just the sample clue once MathJax is ready.

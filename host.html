@@ -47,10 +47,10 @@
           <span class="game-own-icon" aria-hidden="true">+</span>
           <span class="game-option-title">Your own game</span>
           <span class="game-option-desc">Drop a <code>.tex</code> file here, or click to choose one. If it has pictures, use a <code>.zip</code> of its folder.</span>
-          <input type="file" id="file-input" multiple accept=".tex,text/x-tex,application/x-tex,text/plain,.zip,application/zip,.png,.jpg,.jpeg,.svg,.gif,.webp,image/*,.sty">
+          <input type="file" id="file-input" multiple><!-- accept= is set by host.js -->
         </label>
       </div>
-      <p class="muted small">Writing your own? Start from the <button class="btn link inline-link" id="btn-template">Starter Game template</button> and read about <a href="guide.html">how to create a game</a>.</p>
+      <p class="muted small">Writing your own? Start from the <button class="btn link inline-link" data-download-template>Starter Game template</button> and read about <a href="guide.html">how to create a game</a>.</p>
       <div id="load-status"></div>
       <details id="preview" hidden>
         <summary>Preview the clues and responses</summary>

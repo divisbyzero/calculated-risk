@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseGame, packagesUsed, imagesUsed, convertTex } from '../js/texparser.js';
+import { parseGame, packagesUsed, imagesUsed, convertTex, loadsCalculatedRisk } from '../js/texparser.js';
 import { BOARD } from '../js/config.js';
 
 // ---------------------------------------------------------------------------
@@ -67,6 +67,25 @@ describe('packagesUsed', () => {
 
   test('keeps relative paths', () => {
     assert.deepEqual(packagesUsed('\\usepackage{../calculatedrisk}'), ['../calculatedrisk']);
+  });
+});
+
+describe('loadsCalculatedRisk', () => {
+  test('finds the package by name or path, in a list, with options', () => {
+    assert.ok(loadsCalculatedRisk('\\usepackage{calculatedrisk}'));
+    assert.ok(loadsCalculatedRisk('\\usepackage[answers]{../calculatedrisk}'));
+    assert.ok(loadsCalculatedRisk('\\usepackage{amsmath, calculatedrisk}'));
+  });
+
+  test('ignores comments, other packages and similar names', () => {
+    assert.ok(!loadsCalculatedRisk('% \\usepackage{calculatedrisk}\n\\usepackage{tikz}'));
+    assert.ok(!loadsCalculatedRisk('\\usepackage{mycalculatedrisk}'));
+    assert.ok(!loadsCalculatedRisk('\\documentclass{standalone}'));
+  });
+
+  test('\\% does not start a comment, but \\\\% does', () => {
+    assert.ok(loadsCalculatedRisk('50\\% \\usepackage{calculatedrisk}'));
+    assert.ok(!loadsCalculatedRisk('\\\\% \\usepackage{calculatedrisk}'));
   });
 });
 

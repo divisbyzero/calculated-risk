@@ -3,18 +3,25 @@
 
 import { imagesUsed } from './texparser.js';
 import { zip } from './zip.js';
+import { IMAGE_EXTS, extensionOf } from './util.js';
+
+// The starter game, offered for download on every page.
+export const TEMPLATE_GAME = 'template/template.tex';
 
 // ---------------------------------------------------------------------------
 // Images. Each \includegraphics path maps to { url } or { error }. A path
-// without an extension tries these, in order (like pdflatex does).
+// without an extension tries each of IMAGE_EXTS, in order.
 
-const IMAGE_EXTS = ['png', 'jpg', 'jpeg', 'svg', 'gif', 'webp'];
-export const IMAGE_ACCEPT = /\.(png|jpe?g|svg|gif|webp)$/i;
+export function isImageFile(name) {
+  return IMAGE_EXTS.includes(extensionOf(name));
+}
 
 export function imageCandidates(path) {
-  if (/\.[A-Za-z0-9]+$/.test(path)) return [path];
+  if (extensionOf(path)) return [path];
   return IMAGE_EXTS.map((x) => `${path}.${x}`);
 }
+
+const TRIED = IMAGE_EXTS.map((x) => `.${x}`).join(', ');
 
 export function imageFormatError(path) {
   if (/\.pdf$/i.test(path)) {
@@ -39,7 +46,7 @@ export async function findImagesOnServer(text, gamePath) {
         /* try the next one */
       }
     }
-    images.set(path, { error: `Image not found: ${dir}${path}${/\.[A-Za-z0-9]+$/.test(path) ? '' : ' (tried .png, .jpg, .svg, .gif and .webp)'}.` });
+    images.set(path, { error: `Image not found: ${dir}${path}${extensionOf(path) ? '' : ` (tried ${TRIED})`}.` });
   }));
   return images;
 }
@@ -108,6 +115,13 @@ export async function downloadGameFromButton(file, btn) {
   } finally {
     btn.disabled = false;
     btn.innerHTML = label;
+  }
+}
+
+// Make every [data-download-template] button download the starter game.
+export function setUpTemplateButtons(root = document) {
+  for (const btn of root.querySelectorAll('[data-download-template]')) {
+    btn.addEventListener('click', () => downloadGameFromButton(TEMPLATE_GAME, btn));
   }
 }
 

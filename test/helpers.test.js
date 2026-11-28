@@ -2,8 +2,8 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
 import { zip, unzip } from '../js/zip.js';
-import { imageCandidates, imageFormatError, normalizePath } from '../js/files.js';
-import { escapeHtml, formatScore } from '../js/util.js';
+import { imageCandidates, imageFormatError, normalizePath, isImageFile } from '../js/files.js';
+import { escapeHtml, formatScore, rankTeams, extensionOf } from '../js/util.js';
 import { clueValue, BOARD } from '../js/config.js';
 
 describe('zip and unzip', () => {
@@ -77,6 +77,11 @@ describe('files helpers', () => {
     assert.deepEqual(imageCandidates('figs/a'), ['figs/a.png', 'figs/a.jpg', 'figs/a.jpeg', 'figs/a.svg', 'figs/a.gif', 'figs/a.webp']);
   });
 
+  test('isImageFile', () => {
+    for (const n of ['a.png', 'a.JPG', 'a.jpeg', 'a.svg', 'a.gif', 'a.webp']) assert.ok(isImageFile(n), n);
+    for (const n of ['a.pdf', 'a.tex', 'png', 'a.png.txt']) assert.ok(!isImageFile(n), n);
+  });
+
   test('imageFormatError rejects PDF and EPS', () => {
     assert.match(imageFormatError('a.pdf'), /is a PDF/);
     assert.match(imageFormatError('a.EPS'), /can't be shown/);
@@ -99,6 +104,31 @@ describe('util', () => {
     assert.equal(formatScore(1200), '1,200');
     assert.equal(formatScore(-300), '−300');
     assert.equal(formatScore(0), '0');
+  });
+
+  test('rankTeams sorts by score, shares ranks on ties, and marks every top team', () => {
+    const ranked = rankTeams([
+      { name: 'A', score: 200 },
+      { name: 'B', score: 500 },
+      { name: 'C', score: 200 },
+      { name: 'D', score: 500 },
+      { name: 'E', score: -100 },
+    ]);
+    assert.deepEqual(ranked.map((t) => `${t.rank}${t.name}${t.winner ? '*' : ''}`), ['1B*', '1D*', '3A', '3C', '5E']);
+    assert.deepEqual(rankTeams([]), []);
+  });
+
+  test('rankTeams leaves the input alone', () => {
+    const teams = [{ name: 'A', score: 1 }, { name: 'B', score: 2 }];
+    rankTeams(teams);
+    assert.deepEqual(teams.map((t) => t.name), ['A', 'B']);
+    assert.equal('rank' in teams[0], false);
+  });
+
+  test('extensionOf', () => {
+    assert.equal(extensionOf('a/b.PNG'), 'png');
+    assert.equal(extensionOf('figs/plot'), '');
+    assert.equal(extensionOf('v1.2/plot'), '');
   });
 
   test('clueValue', () => {

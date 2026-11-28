@@ -2,7 +2,7 @@
 
 import { openChannel } from './sync.js';
 import { setMathHTML, setMacros, fitWideMath, hasWideMath, clearWideMath } from './math.js';
-import { escapeHtml, formatScore } from './util.js';
+import { escapeHtml, formatScore, rankTeams } from './util.js';
 
 const main = document.getElementById('main');
 const scores = document.getElementById('scores');
@@ -169,26 +169,21 @@ function modeBadge(mode) {
 }
 
 function resultsHtml() {
-  const ranked = pub.teams.map((t, i) => ({ ...t, i })).sort((a, b) => b.score - a.score);
-  const top = ranked.length ? ranked[0].score : 0;
-  const winners = ranked.filter((t) => t.score === top);
+  const ranked = rankTeams(pub.teams);
+  const winners = ranked.filter((t) => t.winner);
   const line =
     winners.length === 1
       ? `${escapeHtml(winners[0].name)} wins!`
       : `Tie: ${winners.map((w) => escapeHtml(w.name)).join(' &amp; ')}`;
-  let rank = 0;
-  let prev = null;
   const rows = ranked
-    .map((t, k) => {
-      if (t.score !== prev) rank = k + 1;
-      prev = t.score;
-      return `
-        <div class="standing${t.score === top ? ' winner' : ''}">
-          <span class="standing-rank">${rank}.</span>
+    .map(
+      (t) => `
+        <div class="standing${t.winner ? ' winner' : ''}">
+          <span class="standing-rank">${t.rank}.</span>
           <span class="standing-name">${escapeHtml(t.name)}</span>
           <span class="standing-score${t.score < 0 ? ' neg' : ''}">${formatScore(t.score)}</span>
-        </div>`;
-    })
+        </div>`
+    )
     .join('');
   return `
     <div class="screen">

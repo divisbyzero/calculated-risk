@@ -1,13 +1,13 @@
 // The host (professor) window. It owns the game state and sends the board
 // window what it should display.
 
-import { parseGame, packagesUsed, imagesUsed } from './texparser.js';
-import { IMAGE_ACCEPT, imageCandidates, imageFormatError, findImagesOnServer, normalizePath, downloadGameFromButton } from './files.js';
+import { parseGame, packagesUsed, imagesUsed, loadsCalculatedRisk } from './texparser.js';
+import { isImageFile, imageCandidates, imageFormatError, findImagesOnServer, normalizePath, downloadGameFromButton, setUpTemplateButtons } from './files.js';
 import { openChannel, syncSupported } from './sync.js';
 import { setMathHTML, setMacros, mathAvailable, fitWideMath } from './math.js';
 import { unzip } from './zip.js';
 import { FINAL_MUSIC } from './config.js';
-import { escapeHtml, formatScore } from './util.js';
+import { escapeHtml, formatScore, rankTeams, IMAGE_EXTS } from './util.js';
 import { putStoredGame, getStoredGame, deleteStoredGame } from './storage.js';
 
 // A saved game is in two parts (see storage.js): the scores and board in
@@ -82,7 +82,12 @@ function init() {
 
   $('#btn-open-board').addEventListener('click', openBoard);
   for (const b of document.querySelectorAll('[data-open-board]')) b.addEventListener('click', openBoard);
-  $('#btn-template').addEventListener('click', (e) => downloadGameFromButton('template/template.tex', e.currentTarget));
+  setUpTemplateButtons();
+  // MIME types as well as extensions, for browsers that match on those.
+  $('#file-input').accept = [
+    '.tex', 'text/x-tex', 'application/x-tex', 'text/plain', '.zip', 'application/zip', '.sty',
+    ...IMAGE_EXTS.map((x) => `.${x}`), 'image/*',
+  ].join(',');
   $('#btn-undo').addEventListener('click', undo);
   $('#btn-final').addEventListener('click', () => act(startFinal));
   $('#btn-new').addEventListener('click', endGame);
@@ -272,16 +277,12 @@ async function pickGameFile(files) {
   if (texFiles.length === 1) return { file: texFiles[0] };
   const games = [];
   for (const f of texFiles) {
-    if (/\\usepackage\s*(\[[^\]]*\])?\s*\{[^}]*calculatedrisk\}/.test(stripComments(await f.text()))) games.push(f);
+    if (loadsCalculatedRisk(await f.text())) games.push(f);
   }
   if (games.length === 1) return { file: games[0] };
   const names = (games.length ? games : texFiles).map((f) => f.path || f.name).join(', ');
   alert(`Found more than one game file (${names}). Choose just one game at a time.`);
   return null;
-}
-
-function stripComments(text) {
-  return text.replace(/(^|[^\\])%.*$/gm, '$1');
 }
 
 // A loaded .tex file: match images among the chosen files, and keep them in
@@ -315,7 +316,7 @@ async function findImagesInFiles(text, files, texPath, fromZip = new Set()) {
     }
   }
   for (const f of files) {
-    if (!used.has(f) && !fromZip.has(f) && !IMAGE_ACCEPT.test(f.name) && !/\.sty$/i.test(f.name)) {
+    if (!used.has(f) && !fromZip.has(f) && !isImageFile(f.name) && !/\.sty$/i.test(f.name)) {
       notice(`Skipped ${f.name}: only .tex, .zip and picture files can be loaded.`);
     }
   }
@@ -798,10 +799,23 @@ function ddMaxWager(team) {
   return Math.max(state.teams[team].score, maxBoardValue());
 }
 
+// The clue being played (or reviewed). judged: { teamIndex: 'right' | 'wrong' }.
+function newActive(c, r, review = false) {
+  const a = { c, r, judged: {}, showResponse: false, ddTeam: null, wager: null, ddPick: null, wagerDraft: '' };
+  if (review) a.review = true;
+  return a;
+}
+
+// Add or take away points, and record the mark in `judged`.
+function score(team, right, amount, judged) {
+  state.teams[team].score += right ? amount : -amount;
+  judged[team] = right ? 'right' : 'wrong';
+}
+
 function openClue(c, r) {
   if (state.view !== 'board' || state.used[c][r]) return false;
   pushHistory();
-  state.active = { c, r, judged: {}, showResponse: false, ddTeam: null, wager: null, ddPick: null, wagerDraft: '' };
+  state.active = newActive(c, r);
   state.view = clueAt(c, r).doubleDown ? 'dd-wager' : 'clue';
 }
 
@@ -832,9 +846,7 @@ function judge(team, right) {
   const a = state.active;
   if (a.judged[team]) return false;
   pushHistory();
-  const amount = a.ddTeam !== null ? a.wager : clueAt(a.c, a.r).value;
-  state.teams[team].score += right ? amount : -amount;
-  a.judged[team] = right ? 'right' : 'wrong';
+  score(team, right, a.ddTeam !== null ? a.wager : clueAt(a.c, a.r).value, a.judged);
 
   // A correct answer (or any answer to a Double Down) finishes the clue:
   // either show the answer screen or go straight back to the board.
@@ -866,7 +878,7 @@ function toggleAnswer() {
 function reviewClue(c, r) {
   if (state.view !== 'board' || !state.used[c][r]) return false;
   pushHistory();
-  state.active = { c, r, judged: {}, showResponse: false, ddTeam: null, wager: null, ddPick: null, wagerDraft: '', review: true };
+  state.active = newActive(c, r, true);
   state.view = 'clue';
 }
 
@@ -923,8 +935,7 @@ function judgeFinal(team, right) {
   const f = state.final;
   if (f.judged[team]) return false;
   pushHistory();
-  state.teams[team].score += right ? f.wagers[team] : -f.wagers[team];
-  f.judged[team] = right ? 'right' : 'wrong';
+  score(team, right, f.wagers[team], f.judged);
 }
 
 function showResults() {
@@ -1151,6 +1162,29 @@ function finalMusicHtml() {
     </div>`;
 }
 
+// A team's line in the judging and wager lists: name, score, then `rest`.
+function teamRow(i, rest) {
+  const t = state.teams[i];
+  return `<div class="judge-row"><span class="judge-name">${escapeHtml(t.name)}</span><span class="judge-score">${formatScore(t.score)}</span>${rest}</div>`;
+}
+
+// How a team was marked, and what it gained or lost.
+function judgedMark(j, amount) {
+  return j === 'right'
+    ? `<span class="judged right">Correct +${formatScore(amount)}</span>`
+    : `<span class="judged wrong">Incorrect −${formatScore(amount)}</span>`;
+}
+
+function judgeButtons(action, i, plus = '', minus = '') {
+  return `
+    <button class="btn right" data-action="${action}" data-team="${i}" data-right="1">✓ Correct${plus}</button>
+    <button class="btn wrong" data-action="${action}" data-team="${i}" data-right="0">✗ Incorrect${minus}</button>`;
+}
+
+function revealButton(showingAnswer) {
+  return `<button class="btn" data-action="reveal">${showingAnswer ? 'Show the clue again' : 'Show answer screen'}</button>`;
+}
+
 function controlsHtml() {
   const a = state.active;
   switch (state.view) {
@@ -1184,7 +1218,7 @@ function controlsHtml() {
           ${boardShows(a.showResponse, q)}
           <p class="muted small">You're reviewing a clue that was already played, so there's no scoring here. Use Adjust in the score panel if a score needs fixing.</p>
           <div class="actions">
-            <button class="btn" data-action="reveal">${a.showResponse ? 'Show the clue again' : 'Show answer screen'}</button>
+            ${revealButton(a.showResponse)}
             <button class="btn primary" data-action="close">Return to board</button>
           </div>`;
       }
@@ -1194,17 +1228,9 @@ function controlsHtml() {
       const teams = isDD ? [a.ddTeam] : state.teams.map((_, i) => i);
       const rows = teams
         .map((i) => {
-          const t = state.teams[i];
           const j = a.judged[i];
-          let buttons;
-          if (j === 'right') buttons = `<span class="judged right">Correct +${formatScore(amount)}</span>`;
-          else if (j === 'wrong') buttons = `<span class="judged wrong">Incorrect −${formatScore(amount)}</span>`;
-          else if (someoneRight) buttons = '';
-          else
-            buttons = `
-              <button class="btn right" data-action="judge" data-team="${i}" data-right="1">✓ Correct +${formatScore(amount)}</button>
-              <button class="btn wrong" data-action="judge" data-team="${i}" data-right="0">✗ Incorrect −${formatScore(amount)}</button>`;
-          return `<div class="judge-row"><span class="judge-name">${escapeHtml(t.name)}</span><span class="judge-score">${formatScore(t.score)}</span>${buttons}</div>`;
+          if (j) return teamRow(i, judgedMark(j, amount));
+          return teamRow(i, someoneRight ? '' : judgeButtons('judge', i, ` +${formatScore(amount)}`, ` −${formatScore(amount)}`));
         })
         .join('');
       const nothingYet = Object.keys(a.judged).length === 0 && !a.showResponse;
@@ -1212,7 +1238,7 @@ function controlsHtml() {
         ${boardShows(a.showResponse, q)}
         <div class="judge-list">${rows}</div>
         <div class="actions">
-          <button class="btn" data-action="reveal">${a.showResponse ? 'Show the clue again' : 'Show answer screen'}</button>
+          ${revealButton(a.showResponse)}
           <button class="btn primary" data-action="close">Return to board</button>
           ${nothingYet && !isDD ? '<button class="btn link" data-action="cancel">Cancel: put this clue back</button>' : ''}
         </div>`;
@@ -1226,7 +1252,7 @@ function controlsHtml() {
           const input = max === 0
             ? `<span class="muted small">Score is ${formatScore(t.score)}, so the wager is 0</span>`
             : `<input class="wager-input" inputmode="numeric" data-final-wager="${i}" value="${escapeHtml(f.wagerDrafts[i])}"> <span class="muted small">0 to ${formatScore(max)}</span>`;
-          return `<div class="judge-row"><span class="judge-name">${escapeHtml(t.name)}</span><span class="judge-score">${formatScore(t.score)}</span>${input}</div>`;
+          return teamRow(i, input);
         })
         .join('');
       return `
@@ -1238,34 +1264,25 @@ function controlsHtml() {
     case 'final-clue': {
       const f = state.final;
       const rows = state.teams
-        .map((t, i) => {
+        .map((_, i) => {
           const w = f.wagers[i];
           const j = f.judged[i];
-          let buttons;
-          if (j === 'right') buttons = `<span class="judged right">Correct +${formatScore(w)}</span>`;
-          else if (j === 'wrong') buttons = `<span class="judged wrong">Incorrect −${formatScore(w)}</span>`;
-          else
-            buttons = `
-              <span class="muted small">wagered ${formatScore(w)}</span>
-              <button class="btn right" data-action="final-judge" data-team="${i}" data-right="1">✓ Correct</button>
-              <button class="btn wrong" data-action="final-judge" data-team="${i}" data-right="0">✗ Incorrect</button>`;
-          return `<div class="judge-row"><span class="judge-name">${escapeHtml(t.name)}</span><span class="judge-score">${formatScore(t.score)}</span>${buttons}</div>`;
+          if (j) return teamRow(i, judgedMark(j, w));
+          return teamRow(i, `<span class="muted small">wagered ${formatScore(w)}</span>${judgeButtons('final-judge', i)}`);
         })
         .join('');
       return `
         ${boardShows(f.showResponse, state.game.final)}
         <div class="judge-list">${rows}</div>
         <div class="actions">
-          <button class="btn" data-action="reveal">${f.showResponse ? 'Show the clue again' : 'Show answer screen'}</button>
+          ${revealButton(f.showResponse)}
           <button class="btn primary" data-action="results">Show final scores</button>
         </div>`;
     }
 
     case 'results': {
-      const ranked = [...state.teams].sort((x, y) => y.score - x.score);
-      const top = ranked.length ? ranked[0].score : 0;
-      const rows = ranked
-        .map((t) => `<tr class="${t.score === top ? 'winner' : ''}"><td>${escapeHtml(t.name)}</td><td>${formatScore(t.score)}</td></tr>`)
+      const rows = rankTeams(state.teams)
+        .map((t) => `<tr class="${t.winner ? 'winner' : ''}"><td>${escapeHtml(t.name)}</td><td>${formatScore(t.score)}</td></tr>`)
         .join('');
       return `
         <table class="results-table">${rows}</table>

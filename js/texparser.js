@@ -38,6 +38,12 @@ export function packagesUsed(source) {
   return names;
 }
 
+// Is this a game file? (It loads calculatedrisk, possibly by a path such as
+// ../calculatedrisk.) Used to pick the game out of a zip of its folder.
+export function loadsCalculatedRisk(source) {
+  return packagesUsed(source).some((name) => name.replace(/^.*\//, '') === 'calculatedrisk');
+}
+
 // Packages whose features MathJax already has (or that don't matter on
 // screen), so a missing .sty file isn't worth a warning.
 const KNOWN_PACKAGES = new Set([

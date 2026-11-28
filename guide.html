@@ -10,10 +10,8 @@
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/landing.css">
   <script type="module">
-    import { downloadGameFromButton } from './js/files.js';
-    for (const btn of document.querySelectorAll('[data-download-template]')) {
-      btn.addEventListener('click', () => downloadGameFromButton('template/template.tex', btn));
-    }
+    import { setUpTemplateButtons } from './js/files.js';
+    setUpTemplateButtons();
   </script>
 </head>
 

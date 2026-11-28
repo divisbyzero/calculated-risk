@@ -3,6 +3,8 @@
 // library is needed. It reads the zip files that Finder ("Compress"),
 // Windows ("Send to > Compressed folder") and the zip command make.
 
+import { IMAGE_TYPES, extensionOf } from './util.js';
+
 const EOCD_SIG = 0x06054b50; // end of central directory
 const CENTRAL_SIG = 0x02014b50;
 const LOCAL_SIG = 0x04034b50;
@@ -74,18 +76,10 @@ async function inflate(bytes) {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
+const MIME_TYPES = { ...IMAGE_TYPES, tex: 'text/x-tex', sty: 'text/x-tex' };
+
 function mimeType(name) {
-  const ext = name.slice(name.lastIndexOf('.') + 1).toLowerCase();
-  return {
-    png: 'image/png',
-    jpg: 'image/jpeg',
-    jpeg: 'image/jpeg',
-    gif: 'image/gif',
-    webp: 'image/webp',
-    svg: 'image/svg+xml',
-    tex: 'text/x-tex',
-    sty: 'text/x-tex',
-  }[ext] || 'application/octet-stream';
+  return MIME_TYPES[extensionOf(name)] || 'application/octet-stream';
 }
 
 // Make a .zip from a list of { path, data } entries (data is a Uint8Array
