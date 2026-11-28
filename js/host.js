@@ -8,8 +8,19 @@ import { setMathHTML, setMacros, mathAvailable, fitWideMath } from './math.js';
 import { unzip } from './zip.js';
 import { FINAL_MUSIC } from './config.js';
 import { escapeHtml, formatScore } from './util.js';
+import { putStoredGame, getStoredGame, deleteStoredGame } from './storage.js';
 
-const STORAGE_KEY = 'calculated-risk.saved.v1';
+// A saved game is in two parts (see storage.js): the scores and board in
+// localStorage under STORAGE_KEY, and the game itself in IndexedDB, or in
+// localStorage under GAME_KEY when IndexedDB isn't available. Both carry the
+// same gameId, so a leftover copy of another game is never resumed by
+// mistake. Saves from before this split (OLD_STORAGE_KEY) held everything
+// in one localStorage entry; they can still be resumed.
+const STORAGE_KEY = 'calculated-risk.saved.v2';
+const GAME_KEY = 'calculated-risk.game.v2';
+const OLD_STORAGE_KEY = 'calculated-risk.saved.v1';
+// Typing a wager saves once typing pauses for this long (ms).
+const INPUT_SAVE_DELAY = 500;
 const PREFS_KEY = 'calculated-risk.prefs.v1';
 // What the board shows after a correct answer: 'none' (straight back to the
 // board), 'answer' (the response) or 'solution' (response and worked solution).
@@ -33,6 +44,9 @@ let loaded = null; // { game, errors, warnings, source } for the setup screen
 let teamNames = ['Leonhard Euler', 'Emmy Noether', 'Srinivasa Ramanujan'];
 let state = null; // the running game
 let history = []; // snapshots for Undo
+let gameId = null; // ties the saved scores to the stored game
+let saveTimer = null;
+let warnedNotSaved = false;
 let boardWindow = null;
 let boardLastSeen = 0;
 let mainKey = null;
@@ -119,6 +133,11 @@ function init() {
     mainKey = null;
     renderMain();
     broadcast();
+  });
+
+  // Don't lose a wager that was typed but not saved yet.
+  window.addEventListener('pagehide', () => {
+    if (saveTimer) save();
   });
 
   setInterval(renderBoardStatus, 2000);
@@ -473,34 +492,112 @@ function startGame() {
   };
   history = [];
   mainKey = null;
+  gameId = newGameId();
+  warnedNotSaved = false;
+  // storeGame replaces the stored game, and commit() the saved scores. An
+  // old-style save could hold megabytes of pictures, so remove it. (Not
+  // clearSaved(): its IndexedDB delete could land after storeGame's write.)
+  removeLocal(OLD_STORAGE_KEY);
+  storeGame(gameId, g);
   commit();
 }
 
 // ---------------------------------------------------------------------------
 // Saving (so a refresh or crash doesn't lose the game)
 
-function save() {
+function newGameId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2);
+}
+
+function warnNotSaved() {
+  if (warnedNotSaved) return;
+  warnedNotSaved = true;
+  notice('This game can’t be saved in this browser (its storage is full or turned off). The game keeps working, but if this page closes, it can’t be resumed.');
+}
+
+// Store the game itself, once, when it starts.
+async function storeGame(id, game) {
   try {
-    if (state) localStorage.setItem(STORAGE_KEY, JSON.stringify({ state, history }));
+    localStorage.removeItem(GAME_KEY); // a fallback copy of an earlier game
   } catch {
-    /* storage full or unavailable; the game still works */
+    /* ignore */
+  }
+  try {
+    await putStoredGame({ id, game });
+    return;
+  } catch {
+    /* no IndexedDB (or it failed): try localStorage */
+  }
+  try {
+    localStorage.setItem(GAME_KEY, JSON.stringify({ id, game }));
+  } catch {
+    warnNotSaved();
+  }
+}
+
+async function loadStoredGame(id) {
+  try {
+    const rec = await getStoredGame();
+    if (rec && rec.id === id) return rec.game;
+  } catch {
+    /* try localStorage */
+  }
+  try {
+    const rec = JSON.parse(localStorage.getItem(GAME_KEY));
+    if (rec && rec.id === id) return rec.game;
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
+// Save the scores and board (not the game, which storeGame keeps).
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  if (!state) return;
+  const { game, ...rest } = state;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ gameId, title: game.title, state: rest, history }));
+  } catch {
+    // Don't leave an older save behind for Resume to pick up instead.
+    removeLocal(STORAGE_KEY);
+    warnNotSaved();
+  }
+}
+
+// For changes that come quickly one after another, like typing.
+function saveSoon() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(save, INPUT_SAVE_DELAY);
+}
+
+function removeLocal(key) {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    /* ignore */
   }
 }
 
 function clearSaved() {
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    /* ignore */
-  }
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  for (const key of [STORAGE_KEY, GAME_KEY, OLD_STORAGE_KEY]) removeLocal(key);
+  deleteStoredGame().catch(() => {});
 }
 
+// The saved scores and board, from this version or an older one (which also
+// holds the game, as state.game).
 function readSaved() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (saved && saved.state && saved.state.game && Array.isArray(saved.state.teams)) return saved;
-  } catch {
-    /* ignore */
+  for (const key of [STORAGE_KEY, OLD_STORAGE_KEY]) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(key));
+      if (!saved || !saved.state || !Array.isArray(saved.state.teams)) continue;
+      if (key === OLD_STORAGE_KEY ? saved.state.game : saved.gameId) return saved;
+    } catch {
+      /* ignore */
+    }
   }
   return null;
 }
@@ -509,19 +606,40 @@ function checkSavedGame() {
   const saved = readSaved();
   if (!saved) return;
   const st = saved.state;
+  const title = saved.title ?? st.game?.title ?? '';
   const scores = st.teams.map((t) => `${escapeHtml(t.name)} ${formatScore(t.score)}`).join(', ');
-  $('#resume-text').innerHTML = `<strong>${escapeHtml(st.game.title)}</strong>: ${scores}`;
+  $('#resume-text').innerHTML = `<strong>${escapeHtml(title)}</strong>: ${scores}`;
   $('#resume-card').hidden = false;
 }
 
-function resumeGame() {
+async function resumeGame() {
   const saved = readSaved();
   if (!saved) return;
-  state = saved.state;
-  state.settings = normalizeSettings(state.settings);
-  history = saved.history || [];
-  mainKey = null;
-  commit();
+  const btn = $('#btn-resume');
+  btn.disabled = true;
+  try {
+    const old = !saved.gameId; // a save from before the game was stored separately
+    const game = old ? saved.state.game : await loadStoredGame(saved.gameId);
+    if (!game) {
+      alert('The saved game’s clues couldn’t be found, so it can’t be resumed. Load the game again to start over.');
+      clearSaved();
+      $('#resume-card').hidden = true;
+      return;
+    }
+    state = { ...saved.state, game };
+    state.settings = normalizeSettings(state.settings);
+    history = saved.history || [];
+    gameId = saved.gameId || newGameId();
+    warnedNotSaved = false;
+    mainKey = null;
+    if (old) {
+      await storeGame(gameId, game);
+      removeLocal(OLD_STORAGE_KEY);
+    }
+    commit();
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 function endGame() {
@@ -529,6 +647,7 @@ function endGame() {
   state = null;
   history = [];
   mainKey = null;
+  gameId = null;
   clearSaved();
   $('#resume-card').hidden = true;
   showSetup();
@@ -865,7 +984,7 @@ function onMainInput(e) {
   if (t.dataset.ddWager !== undefined) state.active.wagerDraft = t.value;
   if (t.dataset.finalWager !== undefined) state.final.wagerDrafts[Number(t.dataset.finalWager)] = t.value;
   $('#form-error') && ($('#form-error').textContent = '');
-  save();
+  saveSoon();
 }
 
 function onSideClick(e) {

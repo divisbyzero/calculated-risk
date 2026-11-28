@@ -185,8 +185,9 @@ From Overleaf, use **Menu → Download → Source**. The app finds the game file
 and pictures inside and ignores everything else, such as PDFs, TikZ sources
 and `calculatedrisk.sty`. Selecting the `.tex` file and its pictures together
 also works. The app lists any problems with line numbers, and **Preview every
-clue and response** shows everything rendered. A game with many large
-pictures may be too big for the browser to save for **Resume**.
+clue and response** shows everything rendered. Games with pictures are saved
+for **Resume** like any other; if the browser can't save a game (for
+example, because its storage is turned off), the host page says so.
 
 ## Printing
 
@@ -272,6 +273,7 @@ delete its `calculatedrisk.sty`, and change the line back to
 | `js/files.js`, `js/zip.js` | Finding a game's pictures; reading and writing `.zip` files |
 | `js/config.js` | Board size, the Fermat's Last Round music, and MathJax macros |
 | `js/sync.js` | Connects the two windows (BroadcastChannel) |
+| `js/storage.js` | Keeps a running game in IndexedDB so it can be resumed |
 | `js/math.js`, `js/mathjax-config.js` | MathJax setup, typesetting, and fitting wide equations |
 | `js/util.js` | Small shared helpers (escaping text, formatting scores) |
 | `img/favicon.svg` | Site icon |
