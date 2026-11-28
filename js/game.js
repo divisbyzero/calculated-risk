@@ -1,0 +1,368 @@
+// The rules of the game: the state of a game being played, the actions that
+// change it, Undo, and what the board is allowed to see. There is no page
+// code here; host.js draws the screens, asks the host to confirm things,
+// and saves. So all of this can be tested without a browser.
+//
+// The state (saved as is, so its shape must stay compatible with saves):
+//   game      the parsed game (from parseGame), never changed
+//   teams     [{ name, score }]
+//   used      used[category][row]: true once a clue has been played
+//   view      'board' | 'dd-wager' | 'clue' | 'final-category' | 'final-clue' | 'results'
+//   active    the clue being played or reviewed (see newActive), or null
+//   final     Fermat's Last Round once it has started (see startFinal), or null
+//   settings  { afterCorrect } (see normalizeSettings)
+//
+// Actions take (state, history, ...args) and change state in place. Each
+// one pushes an Undo snapshot onto history before it changes anything. An
+// action that does nothing returns false. One that can't go ahead because
+// of what the host typed returns a message to show instead, and changes
+// nothing.
+
+import { GAME_FORMAT } from './texparser.js';
+import { formatScore } from './util.js';
+
+export const MAX_HISTORY = 200;
+
+// ---------------------------------------------------------------------------
+// Settings
+
+// What the board shows after a correct answer: 'none' (straight back to the
+// board), 'answer' (the response) or 'solution' (response and worked solution).
+export const DEFAULT_SETTINGS = { afterCorrect: 'solution' };
+const AFTER_CORRECT = ['none', 'answer', 'solution'];
+
+// Fill in and check settings. Older saves and prefs used a checkbox,
+// showAnswerAfterCorrect.
+export function normalizeSettings(st) {
+  const out = { ...DEFAULT_SETTINGS, ...st };
+  if (!st || !('afterCorrect' in st)) {
+    if (st && st.showAnswerAfterCorrect === false) out.afterCorrect = 'none';
+  }
+  if (!AFTER_CORRECT.includes(out.afterCorrect)) out.afterCorrect = DEFAULT_SETTINGS.afterCorrect;
+  delete out.showAnswerAfterCorrect;
+  return out;
+}
+
+// The answer screen leaves out the worked solution only in "answer" mode.
+// ("Nothing" only skips the automatic answer screen; if the host opens it,
+// it shows everything.)
+export function showSolutions(state) {
+  return state.settings.afterCorrect !== 'answer';
+}
+
+export function setAfterCorrect(state, value) {
+  state.settings = normalizeSettings({ ...state.settings, afterCorrect: value });
+}
+
+// ---------------------------------------------------------------------------
+// Starting and resuming
+
+export function newGameState(game, teamNames, settings) {
+  return {
+    game,
+    teams: teamNames.map((n, i) => ({ name: n.trim() || `Team ${i + 1}`, score: 0 })),
+    used: game.categories.map((c) => c.clues.map(() => false)),
+    view: 'board',
+    active: null,
+    final: null,
+    settings: normalizeSettings(settings),
+  };
+}
+
+// Does a saved game match what this version of the app expects? (Saves
+// from before GAME_FORMAT existed are format 1.)
+export function savedStateFits(st, game) {
+  if ((game.format ?? 1) !== GAME_FORMAT) return false;
+  if (!Array.isArray(game.categories) || !Number.isInteger(game.rows)) return false;
+  if (!Array.isArray(st.teams) || !Array.isArray(st.used) || st.used.length !== game.categories.length) return false;
+  return game.categories.every(
+    (c, i) => Array.isArray(c.clues) && Array.isArray(st.used[i]) && st.used[i].length === c.clues.length
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Undo. A snapshot is everything that changes during play, as JSON.
+
+function snapshot(state) {
+  const { teams, used, view, active, final } = state;
+  return JSON.stringify({ teams, used, view, active, final });
+}
+
+function pushHistory(state, history) {
+  history.push(snapshot(state));
+  if (history.length > MAX_HISTORY) history.shift();
+}
+
+export function undo(state, history) {
+  if (!history.length) return false;
+  Object.assign(state, JSON.parse(history.pop()));
+}
+
+// ---------------------------------------------------------------------------
+// Questions about the state
+
+export function clueAt(state, c, r) {
+  return state.game.categories[c].clues[r];
+}
+
+export function remainingClues(state) {
+  let n = 0;
+  state.used.forEach((col, c) => col.forEach((u, r) => { if (!u && clueAt(state, c, r)) n++; }));
+  return n;
+}
+
+function maxBoardValue(state) {
+  let m = 0;
+  for (const c of state.game.categories) for (const q of c.clues) m = Math.max(m, q.value);
+  return m;
+}
+
+// A Double Down wager can be up to the team's score, or the board's top
+// value if that is more.
+export function ddMaxWager(state, team) {
+  return Math.max(state.teams[team].score, maxBoardValue(state));
+}
+
+// A final wager can be up to the team's score (0 if it isn't positive).
+export function finalMaxWager(state, team) {
+  return Math.max(state.teams[team].score, 0);
+}
+
+// Teams not yet marked right or wrong in Fermat's Last Round.
+export function unjudgedCount(state) {
+  return state.teams.filter((_, i) => !state.final.judged[i]).length;
+}
+
+// A wager as typed: a whole number, commas allowed. null if it isn't one.
+export function parseWager(s) {
+  const t = String(s ?? '').trim().replace(/,/g, '');
+  return /^\d+$/.test(t) ? Number(t) : null;
+}
+
+// A score as typed for Adjust: any number, commas and − allowed, rounded.
+// null if it isn't one.
+export function parseScore(s) {
+  const t = String(s ?? '').trim();
+  if (t === '') return null;
+  const n = Number(t.replace(/[,−]/g, (ch) => (ch === ',' ? '' : '-')));
+  return Number.isFinite(n) ? Math.round(n) : null;
+}
+
+// ---------------------------------------------------------------------------
+// Actions
+
+// The clue being played (or reviewed). judged: { teamIndex: 'right' | 'wrong' }.
+function newActive(c, r, review = false) {
+  const a = { c, r, judged: {}, showResponse: false, ddTeam: null, wager: null, ddPick: null, wagerDraft: '' };
+  if (review) a.review = true;
+  return a;
+}
+
+// Add or take away points, and record the mark in `judged`.
+function score(state, team, right, amount, judged) {
+  state.teams[team].score += right ? amount : -amount;
+  judged[team] = right ? 'right' : 'wrong';
+}
+
+export function openClue(state, history, c, r) {
+  if (state.view !== 'board' || state.used[c][r] || !clueAt(state, c, r)) return false;
+  pushHistory(state, history);
+  state.active = newActive(c, r);
+  state.view = clueAt(state, c, r).doubleDown ? 'dd-wager' : 'clue';
+}
+
+// Which team found the Double Down (not an Undo step: nothing is decided yet).
+export function pickDDTeam(state, history, i) {
+  if (state.view !== 'dd-wager') return false;
+  state.active.ddPick = i;
+}
+
+// Typing a wager: kept in the state, so it survives a reload, but not an
+// Undo step.
+export function setDDWagerDraft(state, text) {
+  if (state.view === 'dd-wager') state.active.wagerDraft = text;
+}
+
+export function setFinalWagerDraft(state, team, text) {
+  if (state.view === 'final-category') state.final.wagerDrafts[team] = text;
+}
+
+export function startDD(state, history) {
+  if (state.view !== 'dd-wager') return false;
+  const a = state.active;
+  if (a.ddPick === null) return 'Choose the team that picked the Double Down.';
+  const max = ddMaxWager(state, a.ddPick);
+  const w = parseWager(a.wagerDraft);
+  if (w === null || w > max) return `Enter a whole-number wager from 0 to ${formatScore(max)}.`;
+  pushHistory(state, history);
+  a.ddTeam = a.ddPick;
+  a.wager = w;
+  state.view = 'clue';
+}
+
+export function judge(state, history, team, right) {
+  const a = state.active;
+  if (state.view !== 'clue' || a.review || a.judged[team]) return false;
+  if (a.ddTeam !== null && team !== a.ddTeam) return false;
+  pushHistory(state, history);
+  score(state, team, right, a.ddTeam !== null ? a.wager : clueAt(state, a.c, a.r).value, a.judged);
+
+  // A correct answer (or any answer to a Double Down) finishes the clue:
+  // either show the answer screen or go straight back to the board.
+  if (right || a.ddTeam !== null) {
+    if (state.settings.afterCorrect !== 'none') {
+      a.showResponse = true;
+    } else {
+      state.used[a.c][a.r] = true;
+      state.active = null;
+      state.view = 'board';
+    }
+  }
+}
+
+// Switch the board between the clue and the answer screen.
+export function toggleAnswer(state, history) {
+  if (state.view === 'clue') {
+    pushHistory(state, history);
+    state.active.showResponse = !state.active.showResponse;
+  } else if (state.view === 'final-clue') {
+    pushHistory(state, history);
+    state.final.showResponse = !state.final.showResponse;
+  } else {
+    return false;
+  }
+}
+
+// Show an already-played clue again, for discussion. No scoring.
+export function reviewClue(state, history, c, r) {
+  if (state.view !== 'board' || !state.used[c][r]) return false;
+  pushHistory(state, history);
+  state.active = newActive(c, r, true);
+  state.view = 'clue';
+}
+
+// Back to the board, with the clue marked as played.
+export function closeClue(state, history) {
+  if (state.view !== 'clue') return false;
+  pushHistory(state, history);
+  const { c, r } = state.active;
+  state.used[c][r] = true;
+  state.active = null;
+  state.view = 'board';
+}
+
+// Back to the board, with the clue put back.
+export function cancelClue(state, history) {
+  if (state.view !== 'clue' && state.view !== 'dd-wager') return false;
+  pushHistory(state, history);
+  state.active = null;
+  state.view = 'board';
+}
+
+// Go to Fermat's Last Round. (host.js asks first if clues are left.)
+export function startFinal(state, history) {
+  if (!state.game.final || state.view !== 'board') return false;
+  pushHistory(state, history);
+  state.final = {
+    wagerDrafts: state.teams.map(() => ''),
+    wagers: null,
+    judged: {},
+    showResponse: false,
+  };
+  state.view = 'final-category';
+}
+
+export function showFinalClue(state, history) {
+  if (state.view !== 'final-category') return false;
+  const f = state.final;
+  const wagers = [];
+  for (let i = 0; i < state.teams.length; i++) {
+    const max = finalMaxWager(state, i);
+    if (max === 0) {
+      wagers.push(0);
+      continue;
+    }
+    const w = parseWager(f.wagerDrafts[i]);
+    if (w === null || w > max) return `${state.teams[i].name}: enter a whole-number wager from 0 to ${formatScore(max)}.`;
+    wagers.push(w);
+  }
+  pushHistory(state, history);
+  f.wagers = wagers;
+  state.view = 'final-clue';
+}
+
+export function judgeFinal(state, history, team, right) {
+  if (state.view !== 'final-clue') return false;
+  const f = state.final;
+  if (f.judged[team]) return false;
+  pushHistory(state, history);
+  score(state, team, right, f.wagers[team], f.judged);
+}
+
+// (host.js asks first if some teams haven't been marked.)
+export function showResults(state, history) {
+  if (state.view !== 'final-clue') return false;
+  pushHistory(state, history);
+  state.view = 'results';
+}
+
+// Adjust: set a team's score by hand (n from parseScore).
+export function setScore(state, history, team, n) {
+  pushHistory(state, history);
+  state.teams[team].score = n;
+}
+
+// ---------------------------------------------------------------------------
+// What the board is allowed to see. Responses and solutions are only
+// included once revealed, and the final clue only once it is shown.
+
+export function publicState(state) {
+  if (!state) return { view: 'waiting' };
+  const g = state.game;
+  const pub = {
+    view: state.view,
+    title: g.titleHtml,
+    macros: g.macros,
+    rows: g.rows,
+    categories: g.categories.map((c) => c.nameHtml),
+    cells: g.categories.map((c, ci) => {
+      const col = [];
+      for (let r = 0; r < g.rows; r++) {
+        const q = c.clues[r];
+        col.push(q ? { value: q.value, used: state.used[ci][r] } : null);
+      }
+      return col;
+    }),
+    teams: state.teams.map((t) => ({ name: t.name, score: t.score })),
+  };
+  const a = state.active;
+  if (a) {
+    const q = g.categories[a.c].clues[a.r];
+    const isDD = q.doubleDown;
+    const ddStarted = isDD && a.ddTeam !== null;
+    pub.active = {
+      category: g.categories[a.c].nameHtml,
+      value: ddStarted ? a.wager : q.value,
+      doubleDown: isDD && !a.review,
+      review: !!a.review,
+      ddTeam: ddStarted ? state.teams[a.ddTeam].name : null,
+      ddTeamIndex: ddStarted ? a.ddTeam : null,
+      clue: state.view === 'clue' ? q.clueHtml : null,
+      mode: q.mode || null,
+      // When set, the board shows the answer screen instead of the clue.
+      response: state.view === 'clue' && a.showResponse ? q.responseHtml : null,
+      solution: state.view === 'clue' && a.showResponse && showSolutions(state) ? q.solutionHtml : null,
+    };
+  }
+  if (state.final && g.final) {
+    const showClue = state.view === 'final-clue' || state.view === 'results';
+    pub.final = {
+      category: g.final.categoryHtml,
+      clue: showClue ? g.final.clueHtml : null,
+      mode: g.final.mode || null,
+      response: state.final.showResponse ? g.final.responseHtml : null,
+      solution: state.final.showResponse && showSolutions(state) ? g.final.solutionHtml : null,
+    };
+  }
+  return pub;
+}

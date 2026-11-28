@@ -279,7 +279,8 @@ file's integrity hash; change both together (the file explains how).
 | Path | What it is |
 | --- | --- |
 | `index.html`, `guide.html`, `css/landing.css`, `js/landing.js` | Landing page and the guide to writing a game |
-| `host.html`, `css/host.css`, `js/host.js` | Host window: setup, game flow, scoring, undo |
+| `host.html`, `css/host.css`, `js/host.js` | Host window: setup, loading files, saving, and drawing the game screens |
+| `js/game.js` | The rules: game state, scoring, Double Down, Fermat's Last Round, undo, and what the board may see |
 | `board.html`, `css/board.css`, `js/board.js` | Projector window: display only |
 | `css/shared.css` | Styles for clue content, used by both windows |
 | `js/texparser.js` | Reads `.tex` game files and reports problems |
@@ -295,9 +296,10 @@ file's integrity hash; change both together (the file explains how).
 
 ## Tests
 
-The tests cover the game-file parser, the built-in games (each must load
-with no errors or warnings, and every picture it uses must exist), and the
-zip and helper code. They need Node.js 22 or newer and nothing else:
+The tests cover the game-file parser, the rules of play (scoring, wagers,
+undo, and that the board never sees a response before it's revealed), the
+built-in games (each must load with no errors or warnings, and every
+picture it uses must exist), and the zip and helper code. They need Node.js 22 or newer and nothing else:
 
 ```sh
 npm test

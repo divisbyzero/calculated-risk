@@ -1,13 +1,15 @@
 // The host (professor) window. It owns the game state and sends the board
 // window what it should display.
 
-import { parseGame, packagesUsed, imagesUsed, loadsCalculatedRisk, GAME_FORMAT } from './texparser.js';
+import { parseGame, packagesUsed, imagesUsed, loadsCalculatedRisk } from './texparser.js';
 import { isImageFile, imageCandidates, imageFormatError, findImagesOnServer, normalizePath, downloadGameFromButton, setUpTemplateButtons } from './files.js';
 import { openChannel, syncSupported, MSG, BOARD_TIMEOUT, STATUS_INTERVAL } from './sync.js';
 import { setMathHTML, setMacros, mathAvailable, fitWideMath } from './math.js';
 import { unzip } from './zip.js';
 import { FINAL_MUSIC, FINAL_NAME, APP_ID, TEAMS } from './config.js';
 import { escapeHtml, formatScore, rankTeams, IMAGE_EXTS } from './util.js';
+import * as Game from './game.js';
+import { normalizeSettings, DEFAULT_SETTINGS, clueAt, remainingClues, ddMaxWager, finalMaxWager, showSolutions } from './game.js';
 import { putStoredGame, getStoredGame, deleteStoredGame } from './storage.js';
 
 // A saved game is in two parts (see storage.js): the scores and board in
@@ -24,22 +26,6 @@ const INPUT_SAVE_DELAY = 500;
 // Wide equations are refitted once resizing pauses for this long (ms).
 const RESIZE_DELAY = 100;
 const PREFS_KEY = `${APP_ID}.prefs.v1`;
-// What the board shows after a correct answer: 'none' (straight back to the
-// board), 'answer' (the response) or 'solution' (response and worked solution).
-const DEFAULT_SETTINGS = { afterCorrect: 'solution' };
-const AFTER_CORRECT = ['none', 'answer', 'solution'];
-
-// Older saves and prefs used a checkbox, showAnswerAfterCorrect.
-function normalizeSettings(st) {
-  const out = { ...DEFAULT_SETTINGS, ...st };
-  if (!st || !('afterCorrect' in st)) {
-    if (st && st.showAnswerAfterCorrect === false) out.afterCorrect = 'none';
-  }
-  if (!AFTER_CORRECT.includes(out.afterCorrect)) out.afterCorrect = DEFAULT_SETTINGS.afterCorrect;
-  delete out.showAnswerAfterCorrect;
-  return out;
-}
-const MAX_HISTORY = 200;
 const $ = (sel) => document.querySelector(sel);
 
 let loaded = null; // { game, errors, warnings, source } for the setup screen
@@ -91,7 +77,7 @@ function init() {
     ...IMAGE_EXTS.map((x) => `.${x}`), 'image/*',
   ].join(',');
   $('#btn-undo').addEventListener('click', undo);
-  $('#btn-final').addEventListener('click', () => act(startFinal));
+  $('#btn-final').addEventListener('click', () => state && startFinal());
   $('#btn-new').addEventListener('click', endGame);
 
   $('#game-list').addEventListener('click', onGameListClick);
@@ -137,8 +123,8 @@ function init() {
   $('#host-side').addEventListener('click', onSideClick);
   $('#host-side').addEventListener('change', (e) => {
     if (e.target.id !== 'side-after-correct' || !state) return;
-    state.settings.afterCorrect = e.target.value;
-    writePrefs({ afterCorrect: e.target.value });
+    Game.setAfterCorrect(state, e.target.value);
+    writePrefs({ afterCorrect: state.settings.afterCorrect });
     save();
     // The answer screen may now include or leave out the solution.
     mainKey = null;
@@ -488,15 +474,9 @@ function updateStartButton() {
 function startGame() {
   if (!loaded || loaded.errors.length) return;
   const g = loaded.game;
-  state = {
-    game: g,
-    teams: teamNames.map((n, i) => ({ name: n.trim() || `Team ${i + 1}`, score: 0 })),
-    used: g.categories.map((c) => c.clues.map(() => false)),
-    view: 'board',
-    active: null,
-    final: null,
-    settings: normalizeSettings({ afterCorrect: document.querySelector('input[name="opt-after-correct"]:checked')?.value }),
-  };
+  state = Game.newGameState(g, teamNames, {
+    afterCorrect: document.querySelector('input[name="opt-after-correct"]:checked')?.value,
+  });
   history = [];
   mainKey = null;
   gameId = newGameId();
@@ -628,7 +608,7 @@ async function resumeGame() {
     const old = !saved.gameId; // a save from before the game was stored separately
     const game = old ? saved.state.game : await loadStoredGame(saved.gameId);
     if (!game) return abandonSaved('The saved game’s clues couldn’t be found, so it can’t be resumed.');
-    if (!savedGameFits(saved.state, game)) {
+    if (!Game.savedStateFits(saved.state, game)) {
       return abandonSaved('The saved game was made by a different version of this app, so it can’t be resumed.');
     }
     state = { ...saved.state, game };
@@ -661,17 +641,6 @@ function abandonSaved(why) {
   $('#resume-card').hidden = true;
 }
 
-// Does a saved game match what this version of the app expects? (Saves
-// from before GAME_FORMAT existed are format 1.)
-function savedGameFits(st, game) {
-  if ((game.format ?? 1) !== GAME_FORMAT) return false;
-  if (!Array.isArray(game.categories) || !Number.isInteger(game.rows)) return false;
-  if (!Array.isArray(st.used) || st.used.length !== game.categories.length) return false;
-  return game.categories.every(
-    (c, i) => Array.isArray(c.clues) && Array.isArray(st.used[i]) && st.used[i].length === c.clues.length
-  );
-}
-
 function endGame() {
   if (!confirm('End this game and go back to setup? The scores will be cleared.')) return;
   state = null;
@@ -687,19 +656,8 @@ function endGame() {
 // ---------------------------------------------------------------------------
 // Undo
 
-function snapshot() {
-  const { teams, used, view, active, final } = state;
-  return JSON.stringify({ teams, used, view, active, final });
-}
-
-function pushHistory() {
-  history.push(snapshot());
-  if (history.length > MAX_HISTORY) history.shift();
-}
-
 function undo() {
-  if (!state || !history.length) return;
-  Object.assign(state, JSON.parse(history.pop()));
+  if (!state || Game.undo(state, history) === false) return;
   mainKey = null;
   commit();
 }
@@ -738,70 +696,18 @@ function renderBoardStatus() {
 }
 
 function broadcast() {
-  channel.send({ type: MSG.state, state: publicState() });
-}
-
-// What the board is allowed to see. Responses are only included once revealed.
-function publicState() {
-  if (!state) return { view: 'waiting' };
-  const g = state.game;
-  const pub = {
-    view: state.view,
-    title: g.titleHtml,
-    macros: g.macros,
-    rows: g.rows,
-    categories: g.categories.map((c) => c.nameHtml),
-    cells: g.categories.map((c, ci) => {
-      const col = [];
-      for (let r = 0; r < g.rows; r++) {
-        const q = c.clues[r];
-        col.push(q ? { value: q.value, used: state.used[ci][r] } : null);
-      }
-      return col;
-    }),
-    teams: state.teams.map((t) => ({ name: t.name, score: t.score })),
-  };
-  const a = state.active;
-  if (a) {
-    const q = g.categories[a.c].clues[a.r];
-    const isDD = q.doubleDown;
-    const ddStarted = isDD && a.ddTeam !== null;
-    pub.active = {
-      category: g.categories[a.c].nameHtml,
-      value: ddStarted ? a.wager : q.value,
-      doubleDown: isDD && !a.review,
-      review: !!a.review,
-      ddTeam: ddStarted ? state.teams[a.ddTeam].name : null,
-      ddTeamIndex: ddStarted ? a.ddTeam : null,
-      clue: state.view === 'clue' ? q.clueHtml : null,
-      mode: q.mode || null,
-      // When set, the board shows the answer screen instead of the clue.
-      response: state.view === 'clue' && a.showResponse ? q.responseHtml : null,
-      solution: state.view === 'clue' && a.showResponse && showSolutions() ? q.solutionHtml : null,
-    };
-  }
-  if (state.final && g.final) {
-    const showClue = state.view === 'final-clue' || state.view === 'results';
-    pub.final = {
-      category: g.final.categoryHtml,
-      clue: showClue ? g.final.clueHtml : null,
-      mode: g.final.mode || null,
-      response: state.final.showResponse ? g.final.responseHtml : null,
-      solution: state.final.showResponse && showSolutions() ? g.final.solutionHtml : null,
-    };
-  }
-  return pub;
+  channel.send({ type: MSG.state, state: Game.publicState(state) });
 }
 
 // ---------------------------------------------------------------------------
-// Game actions. Each changes `state`; act() then saves, redraws and
+// Game actions (see game.js). act() runs one, then saves, redraws and
 // broadcasts. An action that changes nothing returns false; one that can't
 // go ahead because of what the host typed returns a message to show under
-// the form instead (and changes nothing).
+// the form instead.
 
 function act(fn, ...args) {
   if (!state) return;
-  const result = fn(...args);
+  const result = fn(state, history, ...args);
   if (typeof result === 'string') return showFormError(result);
   if (result === false) return;
   commit();
@@ -818,179 +724,27 @@ function commit() {
   broadcast();
 }
 
-function clueAt(c, r) {
-  return state.game.categories[c].clues[r];
-}
-
-function remainingClues() {
-  let n = 0;
-  state.used.forEach((col, c) => col.forEach((u, r) => { if (!u && clueAt(c, r)) n++; }));
-  return n;
-}
-
-function maxBoardValue() {
-  let m = 0;
-  for (const c of state.game.categories) for (const q of c.clues) m = Math.max(m, q.value);
-  return m;
-}
-
-function ddMaxWager(team) {
-  return Math.max(state.teams[team].score, maxBoardValue());
-}
-
-// The clue being played (or reviewed). judged: { teamIndex: 'right' | 'wrong' }.
-function newActive(c, r, review = false) {
-  const a = { c, r, judged: {}, showResponse: false, ddTeam: null, wager: null, ddPick: null, wagerDraft: '' };
-  if (review) a.review = true;
-  return a;
-}
-
-// Add or take away points, and record the mark in `judged`.
-function score(team, right, amount, judged) {
-  state.teams[team].score += right ? amount : -amount;
-  judged[team] = right ? 'right' : 'wrong';
-}
-
-function openClue(c, r) {
-  if (state.view !== 'board' || state.used[c][r]) return false;
-  pushHistory();
-  state.active = newActive(c, r);
-  state.view = clueAt(c, r).doubleDown ? 'dd-wager' : 'clue';
-}
-
-function pickDDTeam(i) {
-  state.active.ddPick = i;
-}
-
-function startDD() {
-  const a = state.active;
-  if (a.ddPick === null) return 'Choose the team that picked the Double Down.';
-  const max = ddMaxWager(a.ddPick);
-  const w = parseWager(a.wagerDraft);
-  if (w === null || w > max) return `Enter a whole-number wager from 0 to ${formatScore(max)}.`;
-  pushHistory();
-  a.ddTeam = a.ddPick;
-  a.wager = w;
-  state.view = 'clue';
-}
-
-function judge(team, right) {
-  const a = state.active;
-  if (a.judged[team]) return false;
-  pushHistory();
-  score(team, right, a.ddTeam !== null ? a.wager : clueAt(a.c, a.r).value, a.judged);
-
-  // A correct answer (or any answer to a Double Down) finishes the clue:
-  // either show the answer screen or go straight back to the board.
-  if (right || a.ddTeam !== null) {
-    if (state.settings.afterCorrect !== 'none') {
-      a.showResponse = true;
-    } else {
-      state.used[a.c][a.r] = true;
-      state.active = null;
-      state.view = 'board';
-    }
-  }
-}
-
-// Switch the board between the clue and the answer screen.
-function toggleAnswer() {
-  if (state.view === 'clue') {
-    pushHistory();
-    state.active.showResponse = !state.active.showResponse;
-  } else if (state.view === 'final-clue') {
-    pushHistory();
-    state.final.showResponse = !state.final.showResponse;
-  } else {
-    return false;
-  }
-}
-
-// Show an already-played clue again, for discussion. No scoring.
-function reviewClue(c, r) {
-  if (state.view !== 'board' || !state.used[c][r]) return false;
-  pushHistory();
-  state.active = newActive(c, r, true);
-  state.view = 'clue';
-}
-
-function closeClue() {
-  pushHistory();
-  const { c, r } = state.active;
-  state.used[c][r] = true;
-  state.active = null;
-  state.view = 'board';
-}
-
-function cancelClue() {
-  pushHistory();
-  state.active = null;
-  state.view = 'board';
-}
+// The actions that ask the host first.
 
 function startFinal() {
-  if (!state.game.final || state.view !== 'board') return false;
-  const left = remainingClues();
-  if (left > 0 && !confirm(`There ${left === 1 ? 'is still 1 clue' : `are still ${left} clues`} on the board. Go to ${FINAL_NAME} anyway?`)) return false;
-  pushHistory();
-  state.final = {
-    wagerDrafts: state.teams.map(() => ''),
-    wagers: null,
-    judged: {},
-    showResponse: false,
-  };
-  state.view = 'final-category';
-}
-
-function showFinalClue() {
-  const f = state.final;
-  const wagers = [];
-  for (let i = 0; i < state.teams.length; i++) {
-    const max = Math.max(state.teams[i].score, 0);
-    if (max === 0) {
-      wagers.push(0);
-      continue;
-    }
-    const w = parseWager(f.wagerDrafts[i]);
-    if (w === null || w > max) return `${state.teams[i].name}: enter a whole-number wager from 0 to ${formatScore(max)}.`;
-    wagers.push(w);
-  }
-  pushHistory();
-  f.wagers = wagers;
-  state.view = 'final-clue';
-}
-
-function judgeFinal(team, right) {
-  const f = state.final;
-  if (f.judged[team]) return false;
-  pushHistory();
-  score(team, right, f.wagers[team], f.judged);
+  const left = remainingClues(state);
+  if (left > 0 && !confirm(`There ${left === 1 ? 'is still 1 clue' : `are still ${left} clues`} on the board. Go to ${FINAL_NAME} anyway?`)) return;
+  act(Game.startFinal);
 }
 
 function showResults() {
-  const f = state.final;
-  const unjudged = state.teams.filter((_, i) => !f.judged[i]).length;
-  if (unjudged && !confirm(`${unjudged} team${unjudged === 1 ? ' hasn’t' : 's haven’t'} been marked yet. Show the final results anyway?`)) return false;
-  pushHistory();
-  state.view = 'results';
+  const unjudged = Game.unjudgedCount(state);
+  if (unjudged && !confirm(`${unjudged} team${unjudged === 1 ? ' hasn’t' : 's haven’t'} been marked yet. Show the final results anyway?`)) return;
+  act(Game.showResults);
 }
 
 function adjustScore(team) {
   const t = state.teams[team];
   const input = prompt(`New score for ${t.name}:`, String(t.score));
-  if (input === null) return false;
-  const n = Number(input.trim().replace(/[,−]/g, (ch) => (ch === ',' ? '' : '-')));
-  if (!Number.isFinite(n) || input.trim() === '') {
-    alert('Please enter a number.');
-    return false;
-  }
-  pushHistory();
-  t.score = Math.round(n);
-}
-
-function parseWager(s) {
-  const t = String(s ?? '').trim().replace(/,/g, '');
-  return /^\d+$/.test(t) ? Number(t) : null;
+  if (input === null) return;
+  const n = Game.parseScore(input);
+  if (n === null) return alert('Please enter a number.');
+  act(Game.setScore, team, n);
 }
 
 // ---------------------------------------------------------------------------
@@ -1002,18 +756,18 @@ function onMainClick(e) {
   const d = el.dataset;
   const team = Number(d.team);
   switch (d.action) {
-    case 'open': return act(openClue, Number(d.c), Number(d.r));
-    case 'review': return act(reviewClue, Number(d.c), Number(d.r));
-    case 'dd-pick': return act(pickDDTeam, team);
-    case 'dd-start': return act(startDD);
-    case 'judge': return act(judge, team, d.right === '1');
-    case 'reveal': return act(toggleAnswer);
-    case 'close': return act(closeClue);
-    case 'cancel': return act(cancelClue);
-    case 'final': return act(startFinal);
-    case 'final-clue': return act(showFinalClue);
-    case 'final-judge': return act(judgeFinal, team, d.right === '1');
-    case 'results': return act(showResults);
+    case 'open': return act(Game.openClue, Number(d.c), Number(d.r));
+    case 'review': return act(Game.reviewClue, Number(d.c), Number(d.r));
+    case 'dd-pick': return act(Game.pickDDTeam, team);
+    case 'dd-start': return act(Game.startDD);
+    case 'judge': return act(Game.judge, team, d.right === '1');
+    case 'reveal': return act(Game.toggleAnswer);
+    case 'close': return act(Game.closeClue);
+    case 'cancel': return act(Game.cancelClue);
+    case 'final': return startFinal();
+    case 'final-clue': return act(Game.showFinalClue);
+    case 'final-judge': return act(Game.judgeFinal, team, d.right === '1');
+    case 'results': return showResults();
     case 'new-game': return endGame();
   }
 }
@@ -1021,15 +775,15 @@ function onMainClick(e) {
 // Typing a wager updates state without redrawing (so the input keeps focus).
 function onMainInput(e) {
   const t = e.target;
-  if (t.dataset.ddWager !== undefined) state.active.wagerDraft = t.value;
-  if (t.dataset.finalWager !== undefined) state.final.wagerDrafts[Number(t.dataset.finalWager)] = t.value;
+  if (t.dataset.ddWager !== undefined) Game.setDDWagerDraft(state, t.value);
+  if (t.dataset.finalWager !== undefined) Game.setFinalWagerDraft(state, Number(t.dataset.finalWager), t.value);
   showFormError('');
   saveSoon();
 }
 
 function onSideClick(e) {
   const el = e.target.closest('[data-adjust]');
-  if (el) act(adjustScore, Number(el.dataset.adjust));
+  if (el) adjustScore(Number(el.dataset.adjust));
 }
 
 // ---------------------------------------------------------------------------
@@ -1071,7 +825,7 @@ function renderSide() {
       </div>`
     )
     .join('');
-  const left = remainingClues();
+  const left = remainingClues(state);
   $('#host-side').innerHTML = `
     <h2>Scores</h2>${rows}
     <div class="side-meta">${left} clue${left === 1 ? '' : 's'} left on the board</div>
@@ -1106,15 +860,8 @@ function responseBoxes(q) {
     ${q.solutionHtml ? `<div class="box box-solution clue-content"><div class="box-label">Worked solution</div>${q.solutionHtml}</div>` : ''}`;
 }
 
-// The answer screen leaves out the worked solution only in "answer" mode.
-// ("Nothing" only skips the automatic answer screen; if the host opens it,
-// it shows everything.)
-function showSolutions() {
-  return state.settings.afterCorrect !== 'answer';
-}
-
 function boardShows(showingAnswer, q) {
-  const what = showingAnswer ? `the answer screen (response${q.solutionHtml && showSolutions() ? ' and worked solution' : ''})` : 'the clue';
+  const what = showingAnswer ? `the answer screen (response${q.solutionHtml && showSolutions(state) ? ' and worked solution' : ''})` : 'the clue';
   return `<div class="board-shows">Board shows: <strong>${what}</strong></div>`;
 }
 
@@ -1138,7 +885,7 @@ function contentHtml() {
       return html + `</div><div id="controls"></div>`;
     }
     case 'dd-wager': {
-      const q = clueAt(a.c, a.r);
+      const q = clueAt(state, a.c, a.r);
       return `
         <div class="dd-banner">Double Down!</div>
         <div class="clue-head"><span class="cat-name clue-content">${g.categories[a.c].nameHtml}</span><span class="amount">${q.value} square</span></div>
@@ -1147,7 +894,7 @@ function contentHtml() {
         <details class="peek"><summary>Peek at the clue and response</summary>${responseBoxes(q)}</details>`;
     }
     case 'clue': {
-      const q = clueAt(a.c, a.r);
+      const q = clueAt(state, a.c, a.r);
       const amount = a.review
         ? `<span class="amount">${q.value}</span><span class="tag tag-review">Review</span>`
         : a.ddTeam !== null
@@ -1219,7 +966,7 @@ function controlsHtml() {
   const a = state.active;
   switch (state.view) {
     case 'board': {
-      if (remainingClues() > 0) return '';
+      if (remainingClues(state) > 0) return '';
       return state.game.final
         ? `<div class="board-done">All clues are done. <button class="btn primary" data-action="final">Go to ${FINAL_NAME}</button></div>`
         : `<div class="board-done">All clues are done. <button class="btn primary" data-action="new-game">End game</button></div>`;
@@ -1229,7 +976,7 @@ function controlsHtml() {
       const picks = state.teams
         .map((t, i) => `<button class="btn${a.ddPick === i ? ' selected' : ''}" data-action="dd-pick" data-team="${i}">${escapeHtml(t.name)} (${formatScore(t.score)})</button>`)
         .join('');
-      const max = a.ddPick === null ? null : ddMaxWager(a.ddPick);
+      const max = a.ddPick === null ? null : ddMaxWager(state, a.ddPick);
       return `
         <div class="team-pick">${picks}</div>
         <div class="row">
@@ -1242,7 +989,7 @@ function controlsHtml() {
     }
 
     case 'clue': {
-      const q = clueAt(a.c, a.r);
+      const q = clueAt(state, a.c, a.r);
       if (a.review) {
         return `
           ${boardShows(a.showResponse, q)}
@@ -1278,7 +1025,7 @@ function controlsHtml() {
       const f = state.final;
       const rows = state.teams
         .map((t, i) => {
-          const max = Math.max(t.score, 0);
+          const max = finalMaxWager(state, i);
           const input = max === 0
             ? `<span class="muted small">Score is ${formatScore(t.score)}, so the wager is 0</span>`
             : `<input class="wager-input" inputmode="numeric" data-final-wager="${i}" value="${escapeHtml(f.wagerDrafts[i])}"> <span class="muted small">0 to ${formatScore(max)}</span>`;
