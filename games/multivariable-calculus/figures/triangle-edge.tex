@@ -1,0 +1,16 @@
+% Applications of the Derivative: the triangle with vertices (0,0), (4,0),
+% and (0,4), with the edge from (4,0) to (0,4) drawn in red.
+\documentclass[border=4pt]{standalone}
+\usepackage{tikz}
+\begin{document}
+\begin{tikzpicture}[scale=0.75]
+  \fill[blue!30] (0,0) -- (4,0) -- (0,4) -- cycle;
+  \draw[->] (-0.4,0) -- (5,0) node[right] {$x$};
+  \draw[->] (0,-0.4) -- (0,5) node[above] {$y$};
+  \draw[thick] (0,0) -- (4,0) (0,0) -- (0,4);
+  \draw[very thick, red] (4,0) -- (0,4);
+  \filldraw (0,0) circle (2.5pt) node[below left] {$(0,0)$};
+  \filldraw (4,0) circle (2.5pt) node[below] {$(4,0)$};
+  \filldraw (0,4) circle (2.5pt) node[left] {$(0,4)$};
+\end{tikzpicture}
+\end{document}

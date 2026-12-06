@@ -105,7 +105,7 @@
     is normal to the curve at $(1,2).$
   \end{clue}
 
-  \begin{clue}[say]
+  \begin{clue}[doubledown, say]
     It is the slope of the tangent line to the parametric curve
     \begin{align*}
     x&=t^2\\
@@ -280,34 +280,50 @@
     and $f_{xx}>0.$ So, the critical point is a local minimum.
   \end{clue}
 
-  \begin{clue}[doubledown, say]
+  \begin{clue}[say]
     They are the terms that complete this sentence: By the $\underline{\hspace{3em}}$ Theorem, every $\underline{\hspace{3em}}$ function defined on a $\underline{\hspace{3em}}$ and $\underline{\hspace{3em}}$ region has an absolute maximum and an absolute minimum.
   \response
     What are Extreme Value, continuous, closed, and bounded?
   \end{clue}
 
   \begin{clue}[write]
-    To find the extreme values of $f(x,y)=x^2y$ subject to the constraint $x^2+y^2=3$ with Lagrange multipliers, it is the system of equations to solve.
+    To find the absolute extrema of $f(x,y)=x^2y$ on this right triangle, we check the interior critical points, the corners, and candidates along the three edges. This is the non-corner candidate on the hypotenuse. 
+    \begin{center}
+      \includegraphics[width=3.6cm]{triangle-edge.png}
+    \end{center}
   \response
-    What is
-    \begin{align*}
-    2xy&=2\lambda x, \\
-    x^2&=2\lambda y, \\
-    x^2+y^2&=3?
-    \end{align*}
+    What is $\left(\frac{8}{3},\frac{4}{3}\right)$?
   \solution
-    Let $g(x,y)=x^2+y^2.$ The gradients are
-    \begin{align*}
-    \nabla f(x,y)&=\langle 2xy,\,x^2\rangle, \\
-    \nabla g(x,y)&=\langle 2x,\,2y\rangle.
-    \end{align*}
-    Setting $\nabla f=\lambda\nabla g$ and including the constraint gives
-    \begin{align*}
-    2xy&=2\lambda x, \\
-    x^2&=2\lambda y, \\
-    x^2+y^2&=3.
-    \end{align*}
+    The equation of the hypotenuse is $x+y=4.$ On it, $y=4-x$, so
+    \[
+    g(x)=f(x,4-x)=x^2(4-x)=4x^2-x^3.
+    \]
+    Then $g'(x)=8x-3x^2=x(8-3x)=0$ gives $x=0$ or $x=\frac{8}{3}.$ The point $x=0$ is the corner $(0,4).$ The other point is has $y=4-\frac{8}{3}=\frac{4}{3},$ so the candidate is $\left(\frac{8}{3},\frac{4}{3}\right).$
   \end{clue}
+
+
+  % \begin{clue}[write]
+  %   To find the extreme values of $f(x,y)=x^2y$ subject to the constraint $x^2+y^2=3$ with Lagrange multipliers, it is the system of equations to solve.
+  % \response
+  %   What is
+  %   \begin{align*}
+  %   2xy&=2\lambda x, \\
+  %   x^2&=2\lambda y, \\
+  %   x^2+y^2&=3?
+  %   \end{align*}
+  % \solution
+  %   Let $g(x,y)=x^2+y^2.$ The gradients are
+  %   \begin{align*}
+  %   \nabla f(x,y)&=\langle 2xy,\,x^2\rangle, \\
+  %   \nabla g(x,y)&=\langle 2x,\,2y\rangle.
+  %   \end{align*}
+  %   Setting $\nabla f=\lambda\nabla g$ and including the constraint gives
+  %   \begin{align*}
+  %   2xy&=2\lambda x, \\
+  %   x^2&=2\lambda y, \\
+  %   x^2+y^2&=3.
+  %   \end{align*}
+  % \end{clue}
 
 \end{category}
 
