@@ -58,9 +58,9 @@ browser.
 3. Name the players or teams. There are three to start (Leonhard Euler, Emmy
    Noether and Srinivasa Ramanujan); rename them, remove them, or click
    **Add team**.
-4. Choose what the board shows after a correct answer: the answer and the
-   worked solution (the default; the solution only if the clue has one), just
-   the answer, or nothing.
+4. Choose what the board shows after a correct response: the response and
+   the worked solution (the default; the solution only if the clue has one),
+   just the response, or nothing.
 5. Click **Open board window**, drag that window onto the projector, then
    click inside it (or press **F**) to go full screen. The top bar says
    **Board connected** when the two windows are talking.
@@ -71,9 +71,9 @@ During the game:
 - Click a value on your board to show that clue on the projector. If the clue
   is marked `write` or `say`, the board shows a **WRITE IT** or **SAY IT**
   banner.
-- Mark each team that answers **Correct** or **Incorrect**. The app adds or
+- Mark each team that responds **Correct** or **Incorrect**. The app adds or
   subtracts the value. A team can only be marked once per clue.
-- **Show answer screen** shows the answer at any time, for example when nobody
+- **Show response screen** shows the response at any time, for example when nobody
   gets the clue. **Show the clue again** switches back.
 - **Return to board** closes the clue. **Cancel: put this clue back** undoes
   opening a clue by mistake, before anyone is marked.
@@ -84,7 +84,7 @@ During the game:
   (up to the team's score or the board's top value, whichever is larger).
   **Peek at the clue and response** lets you read it first.
 - The score panel shows each team's score, with **Adjust** to set one by hand,
-  and lets you change what the board shows after a correct answer.
+  and lets you change what the board shows after a correct response.
 - **Undo** reverses the last action. **End game** returns to the setup screen.
 - **Fermat's Last Round**: the board shows the category, and you enter each
   team's wager (up to its score). Then show the clue, mark each team, and
@@ -155,7 +155,7 @@ comment saying which.
   if it's missing.
 - **Solutions:** `\solution` is optional. Use it for worked steps (`align*`
   works well). It appears on your host screen and, depending on the setting,
-  on the board's answer screen.
+  on the board's response screen.
 - **Math** works in `$...$`, `\(...\)`, `\[...\]`, `$$...$$` and environments
   like `align*`. Your `\newcommand` and `\DeclareMathOperator` macros work
   inside math. Long equations shrink to fit the board.
@@ -203,7 +203,8 @@ in `\usepackage[clues, noboard]{calculatedrisk}`:
 | Option | What it does |
 | --- | --- |
 | `clues` | Shows the clues only, e.g. a study sheet for students |
-| `answers` | Shows the clues and responses |
+| `responses` | Shows the clues and responses |
+| `solutions` | Shows the clues, responses and worked solutions (the default) |
 | `writesay` | Shows each clue's `[write]` or `[say]` mark under its value. Handy while writing; leave it off for copies you give students. |
 | `noboard` | Leaves out the board overview |
 

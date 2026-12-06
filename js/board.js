@@ -99,7 +99,7 @@ function buildMain() {
     case 'final-clue': {
       const label = FINAL_NAME.toUpperCase();
       html = pub.final.response
-        ? answerHtml(label, pub.final.response, pub.final.solution)
+        ? responseHtml(label, pub.final.response, pub.final.solution)
         : `
         <div class="screen">
           ${screenLabel(label)}
@@ -152,7 +152,7 @@ function clueHtml() {
     : a.review
       ? 'REVIEW'
       : '';
-  if (a.response) return answerHtml(label, a.response, a.solution);
+  if (a.response) return responseHtml(label, a.response, a.solution);
   return `
     <div class="screen">
       ${screenLabel(label)}
@@ -200,29 +200,29 @@ function screenLabel(label) {
   return label ? `<div class="screen-label">${label}</div>` : '';
 }
 
-// The answer screen: the correct response, plus the worked solution if any.
+// The response screen: the correct response, plus the worked solution if any.
 // A solution goes in its own frosted box below the response, together with
 // any pictures; the response is sized on its own so it stays large.
-function answerHtml(label, response, solution) {
+function responseHtml(label, response, solution) {
   const r = takeFigures(response);
   const s = takeFigures(solution || '');
   if (!s.text && !s.figures) {
     return `
-    <div class="screen answer-screen">
+    <div class="screen response-screen">
       ${screenLabel(label)}
-      ${screenBody(r.text ? `<div class="answer-response">${r.text}</div>` : '', r.figures, 0.085, 0.016)}
+      ${screenBody(r.text ? `<div class="response-text">${r.text}</div>` : '', r.figures, 0.085, 0.016)}
     </div>`;
   }
   return `
-    <div class="screen answer-screen">
+    <div class="screen response-screen">
       ${screenLabel(label)}
       ${r.text ? `
-      <div class="answer-top" data-fit-max="0.08" data-fit-min="0.025" data-fit-wrap>
-        <div class="fit-inner clue-content"><div class="answer-response">${r.text}</div></div>
+      <div class="response-top" data-fit-max="0.08" data-fit-min="0.025" data-fit-wrap>
+        <div class="fit-inner clue-content"><div class="response-text">${r.text}</div></div>
       </div>` : ''}
       <div class="solution-box">
         <div class="solution-label">Solution</div>
-        ${screenBody(s.text ? `<div class="answer-solution">${s.text}</div>` : '', r.figures + s.figures, 0.052, 0.014)}
+        ${screenBody(s.text ? `<div class="solution-text">${s.text}</div>` : '', r.figures + s.figures, 0.052, 0.014)}
       </div>
     </div>`;
 }

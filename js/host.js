@@ -129,7 +129,7 @@ function init() {
     Game.setAfterCorrect(state, e.target.value);
     writePrefs({ afterCorrect: state.settings.afterCorrect });
     save();
-    // The answer screen may now include or leave out the solution.
+    // The response screen may now include or leave out the solution.
     mainKey = null;
     renderMain();
     broadcast();
@@ -773,7 +773,7 @@ function onMainClick(e) {
     case 'dd-pick': return act(Game.pickDDTeam, team);
     case 'dd-start': return act(Game.startDD);
     case 'judge': return act(Game.judge, team, d.right === '1');
-    case 'reveal': return act(Game.toggleAnswer);
+    case 'reveal': return act(Game.toggleResponse);
     case 'close': return act(Game.closeClue);
     case 'cancel': return act(Game.cancelClue);
     case 'final': return startFinal();
@@ -842,9 +842,9 @@ function renderSide() {
     <h2>Scores</h2>${rows}
     <div class="side-meta">${left} clue${left === 1 ? '' : 's'} left on the board</div>
     <label class="side-option">
-      <span>After a correct answer, the board shows:</span>
+      <span>After a correct response, the board shows:</span>
       <select id="side-after-correct">
-        ${[['none', 'Nothing (back to the board)'], ['answer', 'The answer'], ['solution', 'The answer + worked solution']]
+        ${[['none', 'Nothing (back to the board)'], ['response', 'The response'], ['solution', 'The response + worked solution']]
           .map(([v, t]) => `<option value="${v}"${state.settings.afterCorrect === v ? ' selected' : ''}>${t}</option>`)
           .join('')}
       </select>
@@ -872,8 +872,8 @@ function responseBoxes(q) {
     ${q.solutionHtml ? `<div class="box box-solution clue-content"><div class="box-label">Worked solution</div>${q.solutionHtml}</div>` : ''}`;
 }
 
-function boardShows(showingAnswer, q) {
-  const what = showingAnswer ? `the answer screen (response${q.solutionHtml && showSolutions(state) ? ' and worked solution' : ''})` : 'the clue';
+function boardShows(showingResponse, q) {
+  const what = showingResponse ? `the response screen (response${q.solutionHtml && showSolutions(state) ? ' and worked solution' : ''})` : 'the clue';
   return `<div class="board-shows">Board shows: <strong>${what}</strong></div>`;
 }
 
@@ -970,8 +970,8 @@ function judgeButtons(action, i, plus = '', minus = '') {
     <button class="btn wrong" data-action="${action}" data-team="${i}" data-right="0">✗ Incorrect${minus}</button>`;
 }
 
-function revealButton(showingAnswer) {
-  return `<button class="btn" data-action="reveal">${showingAnswer ? 'Show the clue again' : 'Show answer screen'}</button>`;
+function revealButton(showingResponse) {
+  return `<button class="btn" data-action="reveal">${showingResponse ? 'Show the clue again' : 'Show response screen'}</button>`;
 }
 
 function controlsHtml() {

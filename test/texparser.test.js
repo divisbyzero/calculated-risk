@@ -73,7 +73,7 @@ describe('packagesUsed', () => {
 describe('loadsCalculatedRisk', () => {
   test('finds the package by name or path, in a list, with options', () => {
     assert.ok(loadsCalculatedRisk('\\usepackage{calculatedrisk}'));
-    assert.ok(loadsCalculatedRisk('\\usepackage[answers]{../calculatedrisk}'));
+    assert.ok(loadsCalculatedRisk('\\usepackage[responses]{../calculatedrisk}'));
     assert.ok(loadsCalculatedRisk('\\usepackage{amsmath, calculatedrisk}'));
   });
 

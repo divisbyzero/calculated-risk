@@ -33,7 +33,7 @@
       <div class="wrap">
         <h1>Create your own game</h1>
         <p class="lede">A game is one LaTeX file. You start from a template, load it on the host page, and play. The same
-          file also prints as a study sheet or an answer key.</p>
+          file also prints as a study sheet or a key with the responses.</p>
       </div>
     </div>
 
@@ -157,7 +157,7 @@
             <li><strong>Clues are answers, responses are questions.</strong> Write the clue as a statement (“It is the
               derivative of <span class="nowrap">x³.”</span>) and the response as a question (“What is 3x²?”).</li>
             <li><strong>The response is for you.</strong> It shows on your host screen during the clue, and on the
-              board after a correct answer, depending on the setting you choose.</li>
+              board after a correct response, depending on the setting you choose.</li>
             <li><strong>The solution is optional.</strong> Use it for worked steps you’d like to show the class after
               the response. <code>align*</code> works well here.</li>
           </ul>
@@ -287,7 +287,8 @@
             </thead>
             <tbody>
               <tr><td><code>clues</code></td><td>Shows the clues only, such as a study sheet for students</td></tr>
-              <tr><td><code>answers</code></td><td>Shows the clues and responses</td></tr>
+              <tr><td><code>responses</code></td><td>Shows the clues and responses</td></tr>
+              <tr><td><code>solutions</code></td><td>Shows the clues, responses and worked solutions (the default)</td></tr>
               <tr><td><code>writesay</code></td><td>Marks each clue’s <code>[write]</code> or <code>[say]</code>.
                   Handy while writing; leave it off for copies you give students.</td></tr>
               <tr><td><code>noboard</code></td><td>Leaves out the board overview</td></tr>

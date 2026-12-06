@@ -222,9 +222,9 @@ body.idle { cursor: none; }
 
 
 
-/* Answer screen */
+/* Response screen */
 
-.answer-response {
+.response-text {
   color: var(--gold);
   font-family: Georgia, "Times New Roman", serif;
   font-size: 1.25em;
@@ -235,7 +235,7 @@ body.idle { cursor: none; }
 /* Worked solution: a left-aligned block, centered on the screen. */
 /* The response above a worked solution. Its text is sized to fit 40%
    of the screen, then the box shrinks to the text (see fitBox in board.js). */
-.answer-top {
+.response-top {
   flex: 0 0 auto;
   height: 40%;
   width: 100%;
@@ -273,7 +273,7 @@ body.idle { cursor: none; }
 .solution-box .screen-body { flex: 1 1 0; }
 
 /* Worked solution: a left-aligned block, centered in its box. */
-.answer-solution {
+.solution-text {
   display: inline-block;
   max-width: 100%;
   text-align: left;

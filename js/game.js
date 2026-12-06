@@ -26,28 +26,29 @@ export const MAX_HISTORY = 200;
 // ---------------------------------------------------------------------------
 // Settings
 
-// What the board shows after a correct answer: 'none' (straight back to the
-// board), 'answer' (the response) or 'solution' (response and worked solution).
+// What the board shows after a correct response: 'none' (straight back to
+// the board), 'response' or 'solution' (response and worked solution).
 export const DEFAULT_SETTINGS = { afterCorrect: 'solution' };
-const AFTER_CORRECT = ['none', 'answer', 'solution'];
+const AFTER_CORRECT = ['none', 'response', 'solution'];
 
 // Fill in and check settings. Older saves and prefs used a checkbox,
-// showAnswerAfterCorrect.
+// showAnswerAfterCorrect, and called 'response' 'answer'.
 export function normalizeSettings(st) {
   const out = { ...DEFAULT_SETTINGS, ...st };
   if (!st || !('afterCorrect' in st)) {
     if (st && st.showAnswerAfterCorrect === false) out.afterCorrect = 'none';
   }
+  if (out.afterCorrect === 'answer') out.afterCorrect = 'response';
   if (!AFTER_CORRECT.includes(out.afterCorrect)) out.afterCorrect = DEFAULT_SETTINGS.afterCorrect;
   delete out.showAnswerAfterCorrect;
   return out;
 }
 
-// The answer screen leaves out the worked solution only in "answer" mode.
-// ("Nothing" only skips the automatic answer screen; if the host opens it,
+// The response screen leaves out the worked solution only in "response"
+// mode. ("Nothing" only skips the automatic response screen; if the host opens it,
 // it shows everything.)
 export function showSolutions(state) {
-  return state.settings.afterCorrect !== 'answer';
+  return state.settings.afterCorrect !== 'response';
 }
 
 export function setAfterCorrect(state, value) {
@@ -99,7 +100,7 @@ export function undo(state, history) {
 }
 
 // ---------------------------------------------------------------------------
-// Questions about the state
+// Reading the state
 
 export function clueAt(state, c, r) {
   return state.game.categories[c].clues[r];
@@ -200,8 +201,8 @@ export function startDD(state, history) {
   state.view = 'clue';
 }
 
-// Mark a team's answer. Once a team has it right, the clue is over: no one
-// else can be marked (on a Double Down, only the wagering team answers).
+// Mark a team's response. Once a team has it right, the clue is over: no one
+// else can be marked (on a Double Down, only the wagering team responds).
 export function judge(state, history, team, right) {
   const a = state.active;
   if (state.view !== 'clue' || a.review || a.judged[team]) return false;
@@ -210,8 +211,8 @@ export function judge(state, history, team, right) {
   pushHistory(state, history);
   score(state, team, right, a.ddTeam !== null ? a.wager : clueAt(state, a.c, a.r).value, a.judged);
 
-  // A correct answer (or any answer to a Double Down) finishes the clue:
-  // either show the answer screen or go straight back to the board.
+  // A correct response (or any response to a Double Down) finishes the
+  // clue: either show the response screen or go straight back to the board.
   if (right || a.ddTeam !== null) {
     if (state.settings.afterCorrect !== 'none') {
       a.showResponse = true;
@@ -223,8 +224,8 @@ export function judge(state, history, team, right) {
   }
 }
 
-// Switch the board between the clue and the answer screen.
-export function toggleAnswer(state, history) {
+// Switch the board between the clue and the response screen.
+export function toggleResponse(state, history) {
   if (state.view === 'clue') {
     pushHistory(state, history);
     state.active.showResponse = !state.active.showResponse;
@@ -352,7 +353,7 @@ export function publicState(state) {
       ddTeamIndex: ddStarted ? a.ddTeam : null,
       clue: state.view === 'clue' ? q.clueHtml : null,
       mode: q.mode || null,
-      // When set, the board shows the answer screen instead of the clue.
+      // When set, the board shows the response screen instead of the clue.
       response: state.view === 'clue' && a.showResponse ? q.responseHtml : null,
       solution: state.view === 'clue' && a.showResponse && showSolutions(state) ? q.solutionHtml : null,
     };

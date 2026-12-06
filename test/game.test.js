@@ -41,7 +41,8 @@ describe('starting a game', () => {
 
   test('normalizeSettings fills in, checks, and reads the old checkbox', () => {
     assert.deepEqual(G.normalizeSettings(undefined), { afterCorrect: 'solution' });
-    assert.deepEqual(G.normalizeSettings({ afterCorrect: 'answer' }), { afterCorrect: 'answer' });
+    assert.deepEqual(G.normalizeSettings({ afterCorrect: 'response' }), { afterCorrect: 'response' });
+    assert.deepEqual(G.normalizeSettings({ afterCorrect: 'answer' }), { afterCorrect: 'response' }, 'the old name');
     assert.deepEqual(G.normalizeSettings({ afterCorrect: 'bogus' }), { afterCorrect: 'solution' });
     assert.deepEqual(G.normalizeSettings({ showAnswerAfterCorrect: false }), { afterCorrect: 'none' });
     assert.deepEqual(G.normalizeSettings({ showAnswerAfterCorrect: true }), { afterCorrect: 'solution' });
@@ -49,7 +50,7 @@ describe('starting a game', () => {
 });
 
 describe('a regular clue', () => {
-  test('wrong, then right: scores, marks, and the answer screen', () => {
+  test('wrong, then right: scores, marks, and the response screen', () => {
     const { state, history } = start();
     G.openClue(state, history, 1, 1); // B, 200
     assert.equal(state.view, 'clue');
@@ -80,7 +81,7 @@ describe('a regular clue', () => {
     assert.deepEqual(scores(state), [-100, 0, 0]);
   });
 
-  test('with afterCorrect "none", a right answer goes straight back to the board', () => {
+  test('with afterCorrect "none", a right response goes straight back to the board', () => {
     const { state, history } = start({}, { afterCorrect: 'none' });
     G.openClue(state, history, 1, 4);
     G.judge(state, history, 2, true);
@@ -124,15 +125,15 @@ describe('a regular clue', () => {
     assert.equal(state.active.r, 0);
   });
 
-  test('the answer screen can be toggled', () => {
+  test('the response screen can be toggled', () => {
     const { state, history } = start();
     G.openClue(state, history, 1, 0);
-    G.toggleAnswer(state, history);
+    G.toggleResponse(state, history);
     assert.equal(state.active.showResponse, true);
-    G.toggleAnswer(state, history);
+    G.toggleResponse(state, history);
     assert.equal(state.active.showResponse, false);
     G.closeClue(state, history);
-    assert.equal(G.toggleAnswer(state, history), false);
+    assert.equal(G.toggleResponse(state, history), false);
   });
 });
 
@@ -175,10 +176,10 @@ describe('Double Down', () => {
     assert.equal(G.startDD(state, history), undefined);
     assert.equal(state.view, 'clue');
     assert.equal(state.active.wager, 1500);
-    assert.equal(G.judge(state, history, 0, true), false, 'another team can’t answer');
+    assert.equal(G.judge(state, history, 0, true), false, 'another team can’t respond');
     G.judge(state, history, 1, false);
     assert.deepEqual(scores(state), [0, 500, 0]);
-    assert.equal(state.active.showResponse, true, 'a wrong answer still ends a Double Down');
+    assert.equal(state.active.showResponse, true, 'a wrong response still ends a Double Down');
   });
 
   test('can be cancelled from the wager screen', () => {
@@ -327,23 +328,23 @@ describe('what the board may see', () => {
     assert.ok(!JSON.stringify(pub).includes('response'));
   });
 
-  test('a clue: its text, but no response until the answer is shown', () => {
+  test('a clue: its text, but no response until the response screen is shown', () => {
     const { state, history } = start();
     G.openClue(state, history, 1, 0);
     let a = G.publicState(state).active;
     assert.equal(a.clue, 'B clue 1');
     assert.equal(a.response, null);
     assert.equal(a.solution, null);
-    G.toggleAnswer(state, history);
+    G.toggleResponse(state, history);
     a = G.publicState(state).active;
     assert.equal(a.response, 'B response 1');
     assert.equal(a.solution, 'B solution');
   });
 
-  test('afterCorrect "answer" leaves out the solution', () => {
-    const { state, history } = start({}, { afterCorrect: 'answer' });
+  test('afterCorrect "response" leaves out the solution', () => {
+    const { state, history } = start({}, { afterCorrect: 'response' });
     G.openClue(state, history, 1, 0);
-    G.toggleAnswer(state, history);
+    G.toggleResponse(state, history);
     assert.equal(G.publicState(state).active.solution, null);
     G.setAfterCorrect(state, 'solution');
     assert.equal(G.publicState(state).active.solution, 'B solution');
@@ -386,7 +387,7 @@ describe('what the board may see', () => {
     G.showFinalClue(state, history);
     f = G.publicState(state).final;
     assert.deepEqual([f.clue, f.response], ['final clue', null]);
-    G.toggleAnswer(state, history);
+    G.toggleResponse(state, history);
     f = G.publicState(state).final;
     assert.deepEqual([f.response, f.solution], ['final response', 'final solution']);
   });

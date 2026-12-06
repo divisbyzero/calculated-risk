@@ -23,30 +23,32 @@
 % and worked solutions. Change this with package options, separated by
 % commas, e.g. \usepackage[clues, noboard]{calculatedrisk}:
 %   clues       the clues only (a study sheet for students)
-%   answers     the clues and responses
+%   responses   the clues and responses
+%   solutions   the clues, responses, and worked solutions (the default)
 %   writesay    show each clue's [write]/[say] mark under its value
 %               (handy while writing; leave it off for student copies)
 %   noboard     leave out the board overview
-% (Older option names still work: questions = clues, and solutions and
-% board, which are now the default.)
+% (Older option names still work: questions = clues, answers = responses,
+% and board, which is now the default.)
 \NeedsTeXFormat{LaTeX2e}
 \ProvidesPackage{calculatedrisk}[2026/11/25 Calculated Risk game files]
 
 %----------------------------------------------------------------------
 % Options
 
-\newif\ifcrisk@key       % show responses
+\newif\ifcrisk@responses % show responses
 \newif\ifcrisk@solutions % show worked solutions
 \newif\ifcrisk@writesay  % show [write]/[say] marks
 \newif\ifcrisk@board     % show the board overview
-\crisk@keytrue\crisk@solutionstrue\crisk@boardtrue % the default
-\DeclareOption{clues}{\crisk@keyfalse\crisk@solutionsfalse}
-\DeclareOption{answers}{\crisk@keytrue\crisk@solutionsfalse}
+\crisk@responsestrue\crisk@solutionstrue\crisk@boardtrue % the default
+\DeclareOption{clues}{\crisk@responsesfalse\crisk@solutionsfalse}
+\DeclareOption{responses}{\crisk@responsestrue\crisk@solutionsfalse}
+\DeclareOption{solutions}{\crisk@responsestrue\crisk@solutionstrue}
 \DeclareOption{writesay}{\crisk@writesaytrue}
 \DeclareOption{noboard}{\crisk@boardfalse}
 % Older names, kept so existing game files still compile.
-\DeclareOption{questions}{\crisk@keyfalse\crisk@solutionsfalse}
-\DeclareOption{solutions}{\crisk@keytrue\crisk@solutionstrue}
+\DeclareOption{questions}{\crisk@responsesfalse\crisk@solutionsfalse}
+\DeclareOption{answers}{\crisk@responsestrue\crisk@solutionsfalse}
 \DeclareOption{nowritesay}{\crisk@writesayfalse}
 \DeclareOption{board}{\crisk@boardtrue}
 \ProcessOptions\relax
@@ -83,9 +85,9 @@
 \newcommand{\gametitle}[1]{\renewcommand*{\crisk@title}{#1}}
 
 \ifcrisk@solutions
-  \newcommand*{\crisk@version}{Answer Key with Solutions}
-\else\ifcrisk@key
-  \newcommand*{\crisk@version}{Answer Key}
+  \newcommand*{\crisk@version}{Clues, Responses, and Solutions}
+\else\ifcrisk@responses
+  \newcommand*{\crisk@version}{Clues and Responses}
 \else
   \newcommand*{\crisk@version}{Clues}
 \fi\fi
@@ -235,7 +237,7 @@
 
 \newcommand*{\crisk@label}[1]{{\sffamily\bfseries\scriptsize\color{criskAccent}#1}}
 
-\newtcolorbox{crisk@answer}{%
+\newtcolorbox{crisk@response}{%
   enhanced,
   colback=criskSoft, colframe=criskAccent,
   boxrule=0pt, leftrule=2pt, arc=0pt, outer arc=0pt,
@@ -243,9 +245,9 @@
   before skip=6pt, after skip=2pt,
   segmentation style={draw=criskRule, line width=0.6pt},
   middle=6pt,
-  crisk@answerextra,
+  crisk@responseextra,
 }
-\tcbset{crisk@answerextra/.style={}}
+\tcbset{crisk@responseextra/.style={}}
 % Fermat's Last Round's box may continue onto the next page (see \crisk@entry).
 \newif\ifcrisk@final
 
@@ -295,15 +297,15 @@
 
 % #1 clue, #2 response, #3 solution, #4 nonempty if there is a solution.
 % (A solution is shown only in the solutions version.)
-% Each clue is set in a minipage so it never separates from its answer
+% Each clue is set in a minipage so it never separates from its response
 % across a page break. Fermat's Last Round instead starts right after its
 % heading, on the same page when the clue and response fit there, and a
 % long worked solution may continue onto the next page.
 \newcommand{\crisk@entry}[4]{%
   \def\crisk@hassolution{#4}%
-  \par\addvspace{\ifcrisk@key 14pt\else 10pt\fi}%
+  \par\addvspace{\ifcrisk@responses 14pt\else 10pt\fi}%
   \ifcrisk@final
-    \begingroup\tcbset{crisk@answerextra/.style={breakable}}%
+    \begingroup\tcbset{crisk@responseextra/.style={breakable}}%
   \else
     \noindent\begin{minipage}{\linewidth}%
   \fi
@@ -322,12 +324,12 @@
     \crisk@checkdisplay
     #1\par
     \endgroup
-    \ifcrisk@key
+    \ifcrisk@responses
       \ifcrisk@solutions\else\def\crisk@hassolution{}\fi
       \expandafter\crisk@ifblank\expandafter{\crisk@hassolution}%
-        {\begin{crisk@answer}\crisk@label{RESPONSE}\crisk@afterlabel #2\end{crisk@answer}}%
-        {\begin{crisk@answer}\crisk@label{RESPONSE}\crisk@afterlabel #2%
-          \tcblower\crisk@label{SOLUTION}\crisk@afterlabel #3\end{crisk@answer}}%
+        {\begin{crisk@response}\crisk@label{RESPONSE}\crisk@afterlabel #2\end{crisk@response}}%
+        {\begin{crisk@response}\crisk@label{RESPONSE}\crisk@afterlabel #2%
+          \tcblower\crisk@label{SOLUTION}\crisk@afterlabel #3\end{crisk@response}}%
     \fi
   \end{list}%
   \ifcrisk@final\endgroup\else\end{minipage}\fi\par

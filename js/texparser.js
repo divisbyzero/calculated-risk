@@ -357,7 +357,7 @@ function parseClueOptions(opts, where, off, ctx, allowDD) {
 }
 
 // Split a clue into its parts: clue \response response [\solution solution].
-// The solution (worked steps shown on the answer screen) is optional.
+// The solution (worked steps shown on the response screen) is optional.
 function splitResponse(text, start, end, where, off, ctx) {
   const content = text.slice(start, end);
   const resp = [...content.matchAll(/\\response(?![A-Za-z])/g)];

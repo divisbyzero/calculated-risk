@@ -1,12 +1,12 @@
 \documentclass{article}
-% Which PDF to make (the web game ignores this):
-%   questions  clues only, e.g. a study sheet for students
-%   answers    clues and responses
-%   solutions  clues, responses, and worked solutions
-% Add any of these, separated by commas, e.g. [solutions, writesay]:
+% Which PDF to make (the web game ignores this). By default the PDF shows
+% the board overview, the clues, the responses, and the worked solutions.
+% Add any of these, separated by commas, e.g. [clues, noboard]:
+%   clues      clues only, e.g. a study sheet for students
+%   responses  clues and responses, without worked solutions
+%   solutions  clues, responses, and worked solutions (the default)
 %   writesay   show each clue's [write]/[say] mark (for you, not students)
-%   board      always show the board overview (even with questions)
-%   noboard    never show the board overview
+%   noboard    leave out the board overview
 \usepackage[writesay]{../calculatedrisk}
 
 \gametitle{Sample Game: Single Variable Calculus}
