@@ -83,7 +83,30 @@
     </section>
 
     <section class="card">
-      <h2><span class="step">4</span> Put the game board on the projector</h2>
+      <h2><span class="step">4</span> Write it / say it banners</h2>
+      <p class="muted small">Clues marked <code>[write]</code> or <code>[say]</code> in the game file can show a banner telling players whether to write their response before ringing in or just say it.</p>
+      <div class="radio-list">
+        <label class="check">
+          <input type="radio" name="opt-banners" value="write">
+          <span>Write it only <span class="muted small">(players say every response unless the clue shows ✍️ WRITE IT)</span></span>
+        </label>
+        <label class="check">
+          <input type="radio" name="opt-banners" value="all">
+          <span>Both ✍️ WRITE IT and 🗣️ SAY IT</span>
+        </label>
+        <label class="check">
+          <input type="radio" name="opt-banners" value="say">
+          <span>Say it only</span>
+        </label>
+        <label class="check">
+          <input type="radio" name="opt-banners" value="none">
+          <span>No banners</span>
+        </label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2><span class="step">5</span> Put the game board on the projector</h2>
       <ol class="steps-list">
         <li>Set your computer to <strong>extend</strong> its display onto the projector (not mirror).</li>
         <li>Open the board window and drag it onto the projector screen.</li>

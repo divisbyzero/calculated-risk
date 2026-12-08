@@ -69,8 +69,10 @@ browser.
 During the game:
 
 - Click a value on your board to show that clue on the projector. If the clue
-  is marked `write` or `say`, the board shows a **WRITE IT** or **SAY IT**
-  banner.
+  is marked `write` or `say`, the board can show a **WRITE IT** or **SAY IT**
+  banner. A setup option (also in the score panel during the game) picks
+  which banners appear: **Write it only** (the default; players say every
+  response unless the clue says to write it), both, **Say it only**, or none.
 - Mark each team that responds **Correct** or **Incorrect**. The app adds or
   subtracts the value. A team can only be marked once per clue.
 - **Show response screen** shows the response at any time, for example when nobody
@@ -152,7 +154,8 @@ comment saying which.
   - `doubledown` makes it a Double Down.
   - `write` or `say` tells players whether they must write their response
     before ringing in (a long expression) or can just say it ("What is 6?").
-    A clue with neither shows no banner.
+    A clue with neither shows no banner. By default only **WRITE IT**
+    banners appear, so marking `say` is optional; see the banner setting.
 - **Fermat's Last Round** comes after the categories. Every team writes its
   response, so it needs no `write` option. It's optional; the app reminds you
   if it's missing.

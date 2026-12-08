@@ -70,6 +70,11 @@ function init() {
     r.checked = r.value === pref;
     r.addEventListener('change', () => writePrefs({ afterCorrect: r.value }));
   }
+  const bannerPref = readPrefs().banners;
+  for (const r of document.querySelectorAll('input[name="opt-banners"]')) {
+    r.checked = r.value === bannerPref;
+    r.addEventListener('change', () => writePrefs({ banners: r.value }));
+  }
 
   $('#btn-open-board').addEventListener('click', openBoard);
   for (const b of document.querySelectorAll('[data-open-board]')) b.addEventListener('click', openBoard);
@@ -126,9 +131,14 @@ function init() {
   $('#host-main').addEventListener('input', onMainInput);
   $('#host-side').addEventListener('click', onSideClick);
   $('#host-side').addEventListener('change', (e) => {
-    if (e.target.id !== 'side-after-correct' || !state) return;
-    Game.setAfterCorrect(state, e.target.value);
-    writePrefs({ afterCorrect: state.settings.afterCorrect });
+    if (!state) return;
+    if (e.target.id === 'side-after-correct') {
+      Game.setAfterCorrect(state, e.target.value);
+      writePrefs({ afterCorrect: state.settings.afterCorrect });
+    } else if (e.target.id === 'side-banners') {
+      Game.setBanners(state, e.target.value);
+      writePrefs({ banners: state.settings.banners });
+    } else return;
     save();
     // The response screen may now include or leave out the solution.
     mainKey = null;
@@ -427,8 +437,11 @@ const PREVIEW_COLS = '<colgroup><col class="col-value"><col class="col-clue"><co
 
 // Players must write (✍️) or may just say (🗣️) their response.
 const MODE_LABEL = { write: '✍️ Write', say: '🗣️ Say' };
+const BANNER_CHOICES = [['write', 'Write it only'], ['all', 'Write it and say it'], ['say', 'Say it only'], ['none', 'None']];
+// In a game, only the banners the setting shows; in the setup preview, all.
 function modeTag(q) {
-  return q.mode ? ` <span class="tag mode-tag mode-${q.mode}">${MODE_LABEL[q.mode]}</span>` : '';
+  const mode = state ? Game.shownMode(state, q.mode) : q.mode;
+  return mode ? ` <span class="tag mode-tag mode-${mode}">${MODE_LABEL[mode]}</span>` : '';
 }
 
 function responseCell(q) {
@@ -486,6 +499,7 @@ function startGame() {
   const g = loaded.game;
   state = Game.newGameState(g, teamNames, {
     afterCorrect: document.querySelector('input[name="opt-after-correct"]:checked')?.value,
+    banners: document.querySelector('input[name="opt-banners"]:checked')?.value,
   });
   history = [];
   mainKey = null;
@@ -900,6 +914,14 @@ function renderSide() {
       <select id="side-after-correct">
         ${[['none', 'Nothing (back to the board)'], ['response', 'The response'], ['solution', 'The response + worked solution']]
           .map(([v, t]) => `<option value="${v}"${state.settings.afterCorrect === v ? ' selected' : ''}>${t}</option>`)
+          .join('')}
+      </select>
+    </label>
+    <label class="side-option">
+      <span>Write it / say it banners:</span>
+      <select id="side-banners">
+        ${BANNER_CHOICES
+          .map(([v, t]) => `<option value="${v}"${state.settings.banners === v ? ' selected' : ''}>${t}</option>`)
           .join('')}
       </select>
     </label>`;

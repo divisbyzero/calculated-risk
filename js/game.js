@@ -10,7 +10,7 @@
 //   view      'board' | 'dd-wager' | 'clue' | 'final-category' | 'final-clue' | 'results'
 //   active    the clue being played or reviewed (see newActive), or null
 //   final     Fermat's Last Round once it has started (see startFinal), or null
-//   settings  { afterCorrect } (see normalizeSettings)
+//   settings  { afterCorrect, banners } (see normalizeSettings)
 //
 // Actions take (state, history, ...args) and change state in place. Each
 // one pushes an Undo snapshot onto history before it changes anything. An
@@ -28,8 +28,12 @@ export const MAX_HISTORY = 200;
 
 // What the board shows after a correct response: 'none' (straight back to
 // the board), 'response' or 'solution' (response and worked solution).
-export const DEFAULT_SETTINGS = { afterCorrect: 'solution' };
+//
+// Which write it / say it banners appear: 'all', 'write' (only WRITE IT, so
+// students say every other response), 'say' or 'none'.
+export const DEFAULT_SETTINGS = { afterCorrect: 'solution', banners: 'write' };
 const AFTER_CORRECT = ['none', 'response', 'solution'];
+const BANNERS = ['all', 'write', 'say', 'none'];
 
 // Fill in and check settings. Older saves and prefs used a checkbox,
 // showAnswerAfterCorrect, and called 'response' 'answer'.
@@ -40,6 +44,7 @@ export function normalizeSettings(st) {
   }
   if (out.afterCorrect === 'answer') out.afterCorrect = 'response';
   if (!AFTER_CORRECT.includes(out.afterCorrect)) out.afterCorrect = DEFAULT_SETTINGS.afterCorrect;
+  if (!BANNERS.includes(out.banners)) out.banners = DEFAULT_SETTINGS.banners;
   delete out.showAnswerAfterCorrect;
   return out;
 }
@@ -53,6 +58,16 @@ export function showSolutions(state) {
 
 export function setAfterCorrect(state, value) {
   state.settings = normalizeSettings({ ...state.settings, afterCorrect: value });
+}
+
+export function setBanners(state, value) {
+  state.settings = normalizeSettings({ ...state.settings, banners: value });
+}
+
+// A clue's write/say mode if the banner setting shows it, otherwise null.
+export function shownMode(state, mode) {
+  const b = state.settings.banners;
+  return mode && (b === 'all' || b === mode) ? mode : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -352,7 +367,7 @@ export function publicState(state) {
       ddTeam: ddStarted ? state.teams[a.ddTeam].name : null,
       ddTeamIndex: ddStarted ? a.ddTeam : null,
       clue: state.view === 'clue' ? q.clueHtml : null,
-      mode: q.mode || null,
+      mode: shownMode(state, q.mode),
       // When set, the board shows the response screen instead of the clue.
       response: state.view === 'clue' && a.showResponse ? q.responseHtml : null,
       solution: state.view === 'clue' && a.showResponse && showSolutions(state) ? q.solutionHtml : null,
@@ -363,7 +378,7 @@ export function publicState(state) {
     pub.final = {
       category: g.final.categoryHtml,
       clue: showClue ? g.final.clueHtml : null,
-      mode: g.final.mode || null,
+      mode: shownMode(state, g.final.mode),
       response: state.final.showResponse ? g.final.responseHtml : null,
       solution: state.final.showResponse && showSolutions(state) ? g.final.solutionHtml : null,
     };
