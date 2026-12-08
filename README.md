@@ -87,7 +87,7 @@ During the game:
   and lets you change what the board shows after a correct response.
 - **Undo** reverses the last action. **End game** returns to the setup screen.
   The browser's **Back** button asks before leaving a game in progress; if
-  you do leave, the scores are kept and **Resume game** picks up where you
+  you do leave, the scores are kept and **Resume saved game** picks up where you
   were.
 - **Fermat's Last Round**: the board shows the category, and you enter each
   team's wager (up to its score). Then show the clue, mark each team, and
@@ -96,7 +96,7 @@ During the game:
   set `FINAL_MUSIC` in `js/config.js` to a video you have the right to play in
   class.
 - The game saves itself in the browser as you go. If the host page is closed
-  or reloaded, it offers **Resume game**.
+  or reloaded, it offers **Resume saved game**.
 
 ## Writing a game
 

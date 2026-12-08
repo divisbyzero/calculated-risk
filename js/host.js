@@ -115,10 +115,11 @@ function init() {
 
   $('#btn-start').addEventListener('click', startGame);
   $('#btn-resume').addEventListener('click', resumeGame);
+  $('#btn-resume-bottom').addEventListener('click', resumeGame);
   $('#btn-discard').addEventListener('click', () => {
     if (!confirm('Discard the saved game? This can’t be undone.')) return;
     clearSaved();
-    $('#resume-card').hidden = true;
+    showResumeOptions(false);
   });
 
   $('#host-main').addEventListener('click', onMainClick);
@@ -481,6 +482,7 @@ function updateStartButton() {
 
 function startGame() {
   if (!loaded || loaded.errors.length) return;
+  if (readSaved() && !confirm('Start a new game? This replaces the saved game and its scores.')) return;
   const g = loaded.game;
   state = Game.newGameState(g, teamNames, {
     afterCorrect: document.querySelector('input[name="opt-after-correct"]:checked')?.value,
@@ -602,6 +604,13 @@ function readSaved() {
   return null;
 }
 
+// The saved game can be resumed from the card at the top of setup or from
+// the button beside Start game.
+function showResumeOptions(on) {
+  $('#resume-card').hidden = !on;
+  $('#btn-resume-bottom').hidden = !on;
+}
+
 function checkSavedGame() {
   const saved = readSaved();
   if (!saved) return;
@@ -609,7 +618,7 @@ function checkSavedGame() {
   const title = saved.title ?? st.game?.title ?? '';
   const scores = st.teams.map((t) => `${escapeHtml(t.name)} ${formatScore(t.score)}`).join(', ');
   $('#resume-text').innerHTML = `<strong>${escapeHtml(title)}</strong>: ${scores}`;
-  $('#resume-card').hidden = false;
+  showResumeOptions(true);
 }
 
 async function resumeGame() {
@@ -651,7 +660,7 @@ async function resumeGame() {
 function abandonSaved(why) {
   alert(`${why} Load the game again to start over.`);
   clearSaved();
-  $('#resume-card').hidden = true;
+  showResumeOptions(false);
 }
 
 function endGame() {
@@ -661,7 +670,7 @@ function endGame() {
   mainKey = null;
   gameId = null;
   clearSaved();
-  $('#resume-card').hidden = true;
+  showResumeOptions(false);
   showSetup();
   broadcast();
 }
@@ -704,6 +713,7 @@ function onBackButton() {
   gameId = null;
   showSetup();
   checkSavedGame();
+  window.scrollTo(0, 0);
   broadcast();
 }
 
