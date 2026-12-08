@@ -86,6 +86,9 @@ During the game:
 - The score panel shows each team's score, with **Adjust** to set one by hand,
   and lets you change what the board shows after a correct response.
 - **Undo** reverses the last action. **End game** returns to the setup screen.
+  The browser's **Back** button asks before leaving a game in progress; if
+  you do leave, the scores are kept and **Resume game** picks up where you
+  were.
 - **Fermat's Last Round**: the board shows the category, and you enter each
   team's wager (up to its score). Then show the clue, mark each team, and
   click **Show final scores**. Optionally, music can play in a small YouTube

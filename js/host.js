@@ -139,6 +139,7 @@ function init() {
   window.addEventListener('pagehide', () => {
     if (saveTimer) save();
   });
+  window.addEventListener('popstate', onBackButton);
 
   setInterval(renderBoardStatus, STATUS_INTERVAL);
   broadcast();
@@ -666,6 +667,47 @@ function endGame() {
 }
 
 // ---------------------------------------------------------------------------
+// The browser's Back button. While a game is on, an extra history entry
+// (the "guard") sits on top, so Back lands here instead of leaving the page.
+
+function guardOn() {
+  return window.history.state?.jeopardyGuard === true;
+}
+
+function armBackGuard() {
+  if (!guardOn()) window.history.pushState({ jeopardyGuard: true }, '');
+}
+
+let droppingGuard = false;
+
+// Back to setup: take the guard entry off, so the next Back works as usual.
+function disarmBackGuard() {
+  if (!guardOn()) return;
+  droppingGuard = true;
+  window.history.back();
+}
+
+function onBackButton() {
+  if (droppingGuard) {
+    droppingGuard = false;
+    return;
+  }
+  if (!state) return;
+  if (!confirm('Leave this game and go back to setup? The scores are saved, so you can resume it from there.')) {
+    armBackGuard(); // stay in the game
+    return;
+  }
+  if (saveTimer) save();
+  state = null;
+  history = [];
+  mainKey = null;
+  gameId = null;
+  showSetup();
+  checkSavedGame();
+  broadcast();
+}
+
+// ---------------------------------------------------------------------------
 // Undo
 
 function undo() {
@@ -807,12 +849,14 @@ function showSetup() {
   $('#btn-undo').hidden = true;
   $('#btn-final').hidden = true;
   $('#btn-new').hidden = true;
+  disarmBackGuard();
   $('#topbar-title').innerHTML = `<a href="./" class="topbar-home">${escapeHtml(GAME_NAME)}</a> <span class="muted">Host</span>`;
 }
 
 function showGame() {
   if (!state) return showSetup();
   setMacros(state.game.macros);
+  armBackGuard();
   $('#setup-screen').hidden = true;
   $('#game-screen').hidden = false;
 
