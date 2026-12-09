@@ -55,9 +55,11 @@ browser.
    Extend).
 2. Open the host page and choose a game: one of the built-in games, or your
    own file dropped on **Your own game**.
-3. Name the players or teams. There are three to start (Leonhard Euler, Emmy
-   Noether and Srinivasa Ramanujan); rename them, remove them, or click
-   **Add team**.
+3. Name the teams. There are three to start (Leonhard Euler, Emmy Noether
+   and Srinivasa Ramanujan); rename them, remove them, or click **Add team**.
+   A team can be a single player: just use the player's name. The app says
+   "team" for whatever has a score; only the names you type appear on the
+   board.
 4. Choose what the board shows after a correct response: the response and
    the worked solution (the default; the solution only if the clue has one),
    just the response, or nothing.
