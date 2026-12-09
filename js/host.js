@@ -92,6 +92,7 @@ function init() {
   $('#file-input').addEventListener('change', onFileChosen);
   setUpDropZone($('#own-game'));
   $('#preview').addEventListener('toggle', renderPreview);
+  $('#preview-body').addEventListener('change', onPreviewModeChange);
   let resizeTimer;
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);
@@ -416,20 +417,44 @@ function renderPreview() {
   const preview = $('#preview');
   if (!preview.open || !loaded) return;
   const g = loaded.game;
-  let html = '';
+  let html = `<p class="muted small preview-note">Change a clue’s ✍️ Write / 🗣️ Say mark with the menu under its value. Changes apply to this game only; the <code>.tex</code> file isn’t changed, and loading the file again resets them.</p>`;
   g.categories.forEach((c, ci) => {
     html += `<h3 class="clue-content">${ci + 1}. ${c.nameHtml}</h3><table>${PREVIEW_COLS}<tr><th>Value</th><th>Clue</th><th>Response</th></tr>`;
-    for (const q of c.clues) {
-      html += `<tr><td>${q.value}${q.doubleDown ? ' <span class="tag">DD</span>' : ''}${modeTag(q)}</td><td class="clue-content">${q.clueHtml}</td><td class="clue-content">${responseCell(q)}</td></tr>`;
-    }
+    c.clues.forEach((q, ri) => {
+      html += `<tr><td>${q.value}${q.doubleDown ? ' <span class="tag">DD</span>' : ''}${modeSelect(q, `${ci},${ri}`)}</td><td class="clue-content">${q.clueHtml}</td><td class="clue-content">${responseCell(q)}</td></tr>`;
+    });
     html += '</table>';
   });
   if (g.final) {
     html += `<h3>${FINAL_NAME}: <span class="clue-content">${g.final.categoryHtml}</span></h3><table>${PREVIEW_COLS}<tr><th></th><th>Clue</th><th>Response</th></tr>
-      <tr><td>${modeTag(g.final)}</td><td class="clue-content">${g.final.clueHtml}</td><td class="clue-content">${responseCell(g.final)}</td></tr></table>`;
+      <tr><td>${modeSelect(g.final, 'final')}</td><td class="clue-content">${g.final.clueHtml}</td><td class="clue-content">${responseCell(g.final)}</td></tr></table>`;
   }
   const body = $('#preview-body');
   setMathHTML(body, html).then(() => fitWideMath(body));
+}
+
+// The write/say menu in the preview. A clue whose mark differs from the
+// file's is highlighted.
+function modeSelect(q, key) {
+  const choices = [['', 'No mark'], ['write', MODE_LABEL.write], ['say', MODE_LABEL.say]];
+  const changed = 'fileMode' in q && (q.fileMode || '') !== (q.mode || '');
+  return `<select class="mode-select${changed ? ' changed' : ''}" data-mode-for="${key}" aria-label="Write or say"${changed ? ` title="Changed here (the file has ${q.fileMode ? MODE_LABEL[q.fileMode] : 'no mark'})"` : ''}>
+    ${choices.map(([v, t]) => `<option value="${v}"${(q.mode || '') === v ? ' selected' : ''}>${t}</option>`).join('')}
+  </select>`;
+}
+
+function onPreviewModeChange(e) {
+  const sel = e.target.closest('select[data-mode-for]');
+  if (!sel || !loaded) return;
+  const key = sel.dataset.modeFor;
+  const g = loaded.game;
+  const q = key === 'final' ? g.final : (([c, r]) => g.categories[c].clues[r])(key.split(',').map(Number));
+  if (!q) return;
+  if (!('fileMode' in q)) q.fileMode = q.mode || null;
+  q.mode = sel.value || null;
+  const changed = (q.fileMode || '') !== (q.mode || '');
+  sel.classList.toggle('changed', changed);
+  sel.title = changed ? `Changed here (the file has ${q.fileMode ? MODE_LABEL[q.fileMode] : 'no mark'})` : '';
 }
 
 // Fixed column widths, so a wide equation can't stretch the table past the card.
@@ -438,7 +463,7 @@ const PREVIEW_COLS = '<colgroup><col class="col-value"><col class="col-clue"><co
 // Players must write (✍️) or may just say (🗣️) their response.
 const MODE_LABEL = { write: '✍️ Write', say: '🗣️ Say' };
 const BANNER_CHOICES = [['write', 'Write it only'], ['all', 'Write it and say it'], ['say', 'Say it only'], ['none', 'None']];
-// In a game, only the banners the setting shows; in the setup preview, all.
+// In a game, only the banners the setting shows.
 function modeTag(q) {
   const mode = state ? Game.shownMode(state, q.mode) : q.mode;
   return mode ? ` <span class="tag mode-tag mode-${mode}">${MODE_LABEL[mode]}</span>` : '';

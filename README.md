@@ -193,7 +193,9 @@ From Overleaf, use **Menu → Download → Source**. The app finds the game file
 and pictures inside and ignores everything else, such as PDFs, TikZ sources
 and `calculatedrisk.sty`. Selecting the `.tex` file and its pictures together
 also works. The app lists any problems with line numbers, and **Preview the clues
-and responses** shows everything rendered. Games with pictures are saved
+and responses** shows everything rendered. Each clue there has a menu to
+mark it ✍️ Write, 🗣️ Say or no mark for this game only; the `.tex` file isn't
+changed, and loading the file again resets the marks. Games with pictures are saved
 for **Resume** like any other; if the browser can't save a game (for
 example, because its storage is turned off), the host page says so.
 
