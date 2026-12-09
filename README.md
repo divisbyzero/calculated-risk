@@ -91,9 +91,15 @@ During the game:
   The browser's **Back** button asks before leaving a game in progress; if
   you do leave, the scores are kept and **Resume saved game** picks up where you
   were.
-- **Fermat's Last Round**: the board shows the category, and you enter each
-  team's wager (up to its score). Then show the clue, mark each team, and
-  click **Show final scores**. Optionally, music can play in a small YouTube
+- **Fermat's Last Round**: the board shows the category. Each team with a
+  positive score secretly writes a wager (0 up to its score) and hands it to
+  you; teams with no points sit the round out. Once you have every written
+  wager, show the clue. You can type the wagers in before or while the teams
+  work; if any are still blank, the app asks whether you've collected them
+  before it shows the clue. Teams write their responses and hand them in when
+  time is up. Then mark each team, going down the list on your screen, which
+  runs from the lowest score to the highest, and click **Show final scores**.
+  Your screen shows these steps during the round. Optionally, music can play in a small YouTube
   player on your screen while teams work. It's off by default; to turn it on,
   set `FINAL_MUSIC` in `js/config.js` to a video you have the right to play in
   class.

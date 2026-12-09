@@ -144,9 +144,43 @@ export function finalMaxWager(state, team) {
   return Math.max(state.teams[team].score, 0);
 }
 
-// Teams not yet marked right or wrong in Fermat's Last Round.
+// A team plays Fermat's Last Round only with a positive score going in.
+export function playsFinal(state, team) {
+  if (state.final?.judged?.[team]) return true;
+  const start = state.final?.startScores?.[team] ?? state.teams[team].score;
+  return start > 0;
+}
+
+// The playing teams in the order to reveal their responses: lowest score
+// going in first, so the suspense builds toward the leader.
+export function finalRevealOrder(state) {
+  const start = (i) => state.final?.startScores?.[i] ?? state.teams[i].score;
+  return state.teams.map((_, i) => i).filter((i) => playsFinal(state, i)).sort((a, b) => start(a) - start(b));
+}
+
+// Teams playing Fermat's Last Round who haven't been marked right or wrong.
 export function unjudgedCount(state) {
-  return state.teams.filter((_, i) => !state.final.judged[i]).length;
+  return finalRevealOrder(state).filter((i) => !state.final.judged[i]).length;
+}
+
+// Problems with the Fermat's Last Round wagers typed so far:
+// { missing: [team names with no wager yet], error: message or null }.
+// A wager that is typed but out of range is an error; a blank one is missing.
+export function finalWagerCheck(state) {
+  const f = state.final;
+  const missing = [];
+  for (const i of finalRevealOrder(state)) {
+    if (f.judged[i]) continue;
+    const text = String(f.wagerDrafts[i] ?? '').trim();
+    if (text === '') {
+      missing.push(state.teams[i].name);
+      continue;
+    }
+    const max = finalMaxWager(state, i);
+    const w = parseWager(text);
+    if (w === null || w > max) return { missing, error: `${state.teams[i].name}: enter a whole-number wager from 0 to ${formatScore(max)}.` };
+  }
+  return { missing, error: null };
 }
 
 // A wager as typed: a whole number, commas allowed. null if it isn't one.
@@ -200,7 +234,7 @@ export function setDDWagerDraft(state, text) {
 }
 
 export function setFinalWagerDraft(state, team, text) {
-  if (state.view === 'final-category') state.final.wagerDrafts[team] = text;
+  if (state.view === 'final-category' || state.view === 'final-clue') state.final.wagerDrafts[team] = text;
 }
 
 export function startDD(state, history) {
@@ -283,39 +317,37 @@ export function startFinal(state, history) {
   if (!state.game.final || state.view !== 'board') return false;
   pushHistory(state, history);
   state.final = {
+    startScores: state.teams.map((t) => t.score),
     wagerDrafts: state.teams.map(() => ''),
-    wagers: null,
+    wagers: state.teams.map(() => null), // set as each team is marked
     judged: {},
     showResponse: false,
   };
   state.view = 'final-category';
 }
 
+// Show the clue. Wagers can still be typed afterwards, while teams work.
+// (host.js checks finalWagerCheck first and asks if any are missing.)
 export function showFinalClue(state, history) {
   if (state.view !== 'final-category') return false;
-  const f = state.final;
-  const wagers = [];
-  for (let i = 0; i < state.teams.length; i++) {
-    const max = finalMaxWager(state, i);
-    if (max === 0) {
-      wagers.push(0);
-      continue;
-    }
-    const w = parseWager(f.wagerDrafts[i]);
-    if (w === null || w > max) return `${state.teams[i].name}: enter a whole-number wager from 0 to ${formatScore(max)}.`;
-    wagers.push(w);
-  }
+  const { error } = finalWagerCheck(state);
+  if (error) return error;
   pushHistory(state, history);
-  f.wagers = wagers;
   state.view = 'final-clue';
 }
 
+// Mark a team's response, using its wager as typed.
 export function judgeFinal(state, history, team, right) {
   if (state.view !== 'final-clue') return false;
   const f = state.final;
-  if (f.judged[team]) return false;
+  if (f.judged[team] || !playsFinal(state, team)) return false;
+  const max = finalMaxWager(state, team);
+  const w = parseWager(f.wagerDrafts[team]);
+  if (w === null || w > max) return `${state.teams[team].name}: enter the wager first (0 to ${formatScore(max)}).`;
   pushHistory(state, history);
-  score(state, team, right, f.wagers[team], f.judged);
+  if (!Array.isArray(f.wagers)) f.wagers = state.teams.map(() => null);
+  f.wagers[team] = w;
+  score(state, team, right, w, f.judged);
 }
 
 // (host.js asks first if some teams haven't been marked.)

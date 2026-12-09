@@ -35,17 +35,29 @@ describe('starting a game', () => {
     assert.equal(state.view, 'board');
     assert.equal(state.active, null);
     assert.equal(state.final, null);
-    assert.deepEqual(state.settings, { afterCorrect: 'solution' });
+    assert.deepEqual(state.settings, { afterCorrect: 'solution', banners: 'write' });
     assert.equal(G.remainingClues(state), 10);
   });
 
   test('normalizeSettings fills in, checks, and reads the old checkbox', () => {
-    assert.deepEqual(G.normalizeSettings(undefined), { afterCorrect: 'solution' });
-    assert.deepEqual(G.normalizeSettings({ afterCorrect: 'response' }), { afterCorrect: 'response' });
-    assert.deepEqual(G.normalizeSettings({ afterCorrect: 'answer' }), { afterCorrect: 'response' }, 'the old name');
-    assert.deepEqual(G.normalizeSettings({ afterCorrect: 'bogus' }), { afterCorrect: 'solution' });
-    assert.deepEqual(G.normalizeSettings({ showAnswerAfterCorrect: false }), { afterCorrect: 'none' });
-    assert.deepEqual(G.normalizeSettings({ showAnswerAfterCorrect: true }), { afterCorrect: 'solution' });
+    const w = { banners: 'write' };
+    assert.deepEqual(G.normalizeSettings(undefined), { afterCorrect: 'solution', ...w });
+    assert.deepEqual(G.normalizeSettings({ afterCorrect: 'response' }), { afterCorrect: 'response', ...w });
+    assert.deepEqual(G.normalizeSettings({ afterCorrect: 'answer' }), { afterCorrect: 'response', ...w }, 'the old name');
+    assert.deepEqual(G.normalizeSettings({ afterCorrect: 'bogus' }), { afterCorrect: 'solution', ...w });
+    assert.deepEqual(G.normalizeSettings({ showAnswerAfterCorrect: false }), { afterCorrect: 'none', ...w });
+    assert.deepEqual(G.normalizeSettings({ showAnswerAfterCorrect: true }), { afterCorrect: 'solution', ...w });
+    assert.deepEqual(G.normalizeSettings({ banners: 'all' }).banners, 'all');
+    assert.deepEqual(G.normalizeSettings({ banners: 'bogus' }).banners, 'write');
+  });
+
+  test('shownMode follows the banner setting', () => {
+    const { state } = start();
+    const shown = (b) => { G.setBanners(state, b); return [G.shownMode(state, 'write'), G.shownMode(state, 'say'), G.shownMode(state, null)]; };
+    assert.deepEqual(shown('write'), ['write', null, null]);
+    assert.deepEqual(shown('all'), ['write', 'say', null]);
+    assert.deepEqual(shown('say'), [null, 'say', null]);
+    assert.deepEqual(shown('none'), [null, null, null]);
   });
 });
 
@@ -204,33 +216,69 @@ describe('Fermat’s Last Round', () => {
     assert.deepEqual(state.final.wagerDrafts, ['', '', '']);
   });
 
-  test('wagers: up to the team’s score; a team at 0 or below wagers 0', () => {
+  test('wagers: up to the team’s score; a team at 0 or below sits out', () => {
     const { state, history } = start();
     state.teams[0].score = 1000;
     state.teams[1].score = 0;
     state.teams[2].score = -200;
     G.startFinal(state, history);
     assert.deepEqual([0, 1, 2].map((i) => G.finalMaxWager(state, i)), [1000, 0, 0]);
+    assert.deepEqual(G.finalRevealOrder(state), [0]);
     G.setFinalWagerDraft(state, 0, '1001');
     assert.equal(G.showFinalClue(state, history), 'Ann: enter a whole-number wager from 0 to 1,000.');
+    assert.equal(state.view, 'final-category');
     G.setFinalWagerDraft(state, 0, '1,000');
     G.showFinalClue(state, history);
     assert.equal(state.view, 'final-clue');
-    assert.deepEqual(state.final.wagers, [1000, 0, 0]);
+    G.judgeFinal(state, history, 0, true);
+    assert.deepEqual(state.final.wagers, [1000, null, null]);
+    assert.equal(G.judgeFinal(state, history, 1, true), false, 'a team that sits out can’t be marked');
+    assert.equal(G.unjudgedCount(state), 0);
+  });
+
+  test('the clue can be shown before the wagers are typed in', () => {
+    const { state, history } = start();
+    state.teams[0].score = 500;
+    state.teams[1].score = 200;
+    G.startFinal(state, history);
+    assert.deepEqual(G.finalWagerCheck(state), { missing: ['Bo', 'Ann'], error: null });
+    G.showFinalClue(state, history);
+    assert.equal(state.view, 'final-clue');
+    // Marking needs the wager; it can be typed while teams work.
+    assert.equal(G.judgeFinal(state, history, 1, true), 'Bo: enter the wager first (0 to 200).');
+    assert.deepEqual(scores(state), [500, 200, 0]);
+    G.setFinalWagerDraft(state, 1, '200');
+    G.judgeFinal(state, history, 1, true);
+    assert.deepEqual(scores(state), [500, 400, 0]);
+  });
+
+  test('reveal order: lowest score going in first', () => {
+    const { state, history } = start();
+    state.teams[0].score = 900;
+    state.teams[1].score = 100;
+    state.teams[2].score = 400;
+    G.startFinal(state, history);
+    assert.deepEqual(G.finalRevealOrder(state), [1, 2, 0]);
+    G.showFinalClue(state, history);
+    G.setFinalWagerDraft(state, 1, '100');
+    G.judgeFinal(state, history, 1, true); // 100 -> 200: order is by the scores going in
+    assert.deepEqual(G.finalRevealOrder(state), [1, 2, 0]);
   });
 
   test('judging, unjudged teams, and results', () => {
     const { state, history } = start();
     state.teams[0].score = 300;
     state.teams[1].score = 300;
+    state.teams[2].score = 100;
     G.startFinal(state, history);
     G.setFinalWagerDraft(state, 0, '100');
     G.setFinalWagerDraft(state, 1, '300');
+    G.setFinalWagerDraft(state, 2, '0');
     G.showFinalClue(state, history);
     G.judgeFinal(state, history, 0, true);
     G.judgeFinal(state, history, 1, false);
     assert.equal(G.judgeFinal(state, history, 1, true), false);
-    assert.deepEqual(scores(state), [400, 0, 0]);
+    assert.deepEqual(scores(state), [400, 0, 100]);
     assert.equal(G.unjudgedCount(state), 1);
     G.judgeFinal(state, history, 2, true);
     assert.equal(G.unjudgedCount(state), 0);

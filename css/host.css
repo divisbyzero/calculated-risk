@@ -420,3 +420,10 @@ details summary { cursor: pointer; color: var(--blue); margin-top: 14px; }
 .preview .mode-select { display: block; margin-top: 6px; max-width: 100%; font: inherit; font-size: 12px; font-weight: 400; }
 .preview .mode-select.changed { outline: 2px solid #e67e22; outline-offset: 1px; border-radius: 4px; }
 .preview-note { margin: 4px 0 8px; }
+
+/* Fermat's Last Round: steps for the host, and the reveal order */
+.host-guide { background: #f6f7fb; border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin: 10px 0 16px; font-size: 14px; }
+.host-guide p { margin: 0 0 4px; }
+.host-guide ol { margin: 0; padding-left: 1.4em; }
+.host-guide li { margin: 3px 0; }
+.reveal-num { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--blue); color: #fff; font-size: 12px; font-weight: 700; flex: 0 0 auto; }

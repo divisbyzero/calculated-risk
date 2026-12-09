@@ -835,6 +835,18 @@ function startFinal() {
   act(Game.startFinal);
 }
 
+// The clue can go up before the wagers are typed in, as long as the host
+// has the teams' written wagers in hand.
+function showFinalClue() {
+  const { missing, error } = Game.finalWagerCheck(state);
+  if (error) return showFormError(error);
+  if (missing.length) {
+    const who = missing.length === state.teams.length ? 'any team' : missing.join(', ');
+    if (!confirm(`No wager has been entered yet for ${who}.\n\nHave you collected every team’s written wager? If so, show the clue now and type the wagers in while the teams work.`)) return;
+  }
+  act(Game.showFinalClue);
+}
+
 function showResults() {
   const unjudged = Game.unjudgedCount(state);
   if (unjudged && !confirm(`${unjudged} team${unjudged === 1 ? ' hasn’t' : 's haven’t'} been marked yet. Show the final results anyway?`)) return;
@@ -868,7 +880,7 @@ function onMainClick(e) {
     case 'close': return act(Game.closeClue);
     case 'cancel': return act(Game.cancelClue);
     case 'final': return startFinal();
-    case 'final-clue': return act(Game.showFinalClue);
+    case 'final-clue': return showFinalClue();
     case 'final-judge': return act(Game.judgeFinal, team, d.right === '1');
     case 'results': return showResults();
     case 'new-game': return endGame();
@@ -1022,12 +1034,28 @@ function contentHtml() {
       return `
         <div class="dd-banner final-banner">${FINAL_NAME}</div>
         <div class="clue-head"><span class="muted">Category:</span><span class="cat-name clue-content">${g.final.categoryHtml}</span></div>
-        <p>The board is showing the category. Enter each team’s wager (a team can wager up to its current score).</p>
+        <div class="host-guide">
+          <p><strong>How this round goes</strong></p>
+          <ol>
+            <li>The board is showing the category. Each team with a positive score secretly writes down a wager (from 0 up to its score) and hands it to you. Teams with no points sit this round out.</li>
+            <li>Once you have every written wager, show the clue. You can type the wagers in now or while the teams work.</li>
+            <li>Each team writes its response and hands it in when time is up, so nobody keeps working after the first response is read.</li>
+            <li>Then reveal the responses one team at a time, from the lowest score to the highest, marking each correct or incorrect.</li>
+          </ol>
+        </div>
         <div id="controls"></div>
         <details class="peek"><summary>Peek at the clue and response</summary>${responseBoxes(g.final)}</details>`;
     case 'final-clue':
       return `
         <div class="clue-head"><span class="tag tag-final">${FINAL_NAME}</span><span class="cat-name clue-content">${g.final.categoryHtml}</span></div>
+        <div class="host-guide">
+          <ol>
+            <li>While the teams work, type in any wagers you haven’t entered yet.</li>
+            <li>When time is up, collect every team’s written response before any is read aloud.</li>
+            <li>Go down the list below, which runs from the lowest score to the highest: read each team’s response, mark it, and its wager is added or subtracted.</li>
+            <li>Show the response screen (and worked solution) once everyone is marked, then show the final scores.</li>
+          </ol>
+        </div>
         ${finalMusicHtml()}
         ${responseBoxes(g.final)}
         <div id="controls"></div>`;
@@ -1053,9 +1081,30 @@ function finalMusicHtml() {
 }
 
 // A team's line in the judging and wager lists: name, score, then `rest`.
-function teamRow(i, rest) {
+// Fermat's Last Round teams, lowest score first, then the teams sitting out.
+// With judging on, each unmarked team gets its wager box and the buttons.
+function finalRows(judging) {
+  const f = state.final;
+  const order = Game.finalRevealOrder(state);
+  const out = state.teams.map((_, i) => i).filter((i) => !order.includes(i));
+  const wagerBox = (i) => {
+    const max = finalMaxWager(state, i);
+    return `<label class="small">Wager <input class="wager-input" inputmode="numeric" data-final-wager="${i}" value="${escapeHtml(f.wagerDrafts[i] ?? '')}"></label> <span class="muted small">0 to ${formatScore(max)}</span>`;
+  };
+  const rows = order.map((i, k) => {
+    const n = order.length > 1 ? `<span class="reveal-num">${k + 1}</span>` : '';
+    if (f.judged[i]) return teamRow(i, judgedMark(f.judged[i], f.wagers?.[i] ?? 0), n);
+    return teamRow(i, `${wagerBox(i)}${judging ? judgeButtons('final-judge', i) : ''}`, n);
+  });
+  for (const i of out) {
+    rows.push(teamRow(i, `<span class="muted small">Sits out: score is ${formatScore(state.teams[i].score)}</span>`));
+  }
+  return rows.join('');
+}
+
+function teamRow(i, rest, prefix = '') {
   const t = state.teams[i];
-  return `<div class="judge-row"><span class="judge-name">${escapeHtml(t.name)}</span><span class="judge-score">${formatScore(t.score)}</span>${rest}</div>`;
+  return `<div class="judge-row">${prefix}<span class="judge-name">${escapeHtml(t.name)}</span><span class="judge-score">${formatScore(t.score)}</span>${rest}</div>`;
 }
 
 // How a team was marked, and what it gained or lost.
@@ -1135,35 +1184,18 @@ function controlsHtml() {
     }
 
     case 'final-category': {
-      const f = state.final;
-      const rows = state.teams
-        .map((t, i) => {
-          const max = finalMaxWager(state, i);
-          const input = max === 0
-            ? `<span class="muted small">Score is ${formatScore(t.score)}, so the wager is 0</span>`
-            : `<input class="wager-input" inputmode="numeric" data-final-wager="${i}" value="${escapeHtml(f.wagerDrafts[i])}"> <span class="muted small">0 to ${formatScore(max)}</span>`;
-          return teamRow(i, input);
-        })
-        .join('');
       return `
-        <div class="judge-list">${rows}</div>
+        <div class="judge-list">${finalRows(false)}</div>
         <div class="actions"><button class="btn primary" data-action="final-clue">Show the ${FINAL_NAME} clue</button></div>
         <div class="form-error" id="form-error"></div>`;
     }
 
     case 'final-clue': {
       const f = state.final;
-      const rows = state.teams
-        .map((_, i) => {
-          const w = f.wagers[i];
-          const j = f.judged[i];
-          if (j) return teamRow(i, judgedMark(j, w));
-          return teamRow(i, `<span class="muted small">wagered ${formatScore(w)}</span>${judgeButtons('final-judge', i)}`);
-        })
-        .join('');
       return `
         ${boardShows(f.showResponse, state.game.final)}
-        <div class="judge-list">${rows}</div>
+        <div class="judge-list">${finalRows(true)}</div>
+        <div class="form-error" id="form-error"></div>
         <div class="actions">
           ${revealButton(f.showResponse)}
           <button class="btn primary" data-action="results">Show final scores</button>
