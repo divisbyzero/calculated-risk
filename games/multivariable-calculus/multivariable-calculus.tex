@@ -7,7 +7,7 @@
 %   solutions  clues, responses, and worked solutions (the default)
 %   writesay   show each clue's [write]/[say] mark (for you, not students)
 %   noboard    leave out the board overview
-\usepackage[clues]{../calculatedrisk}
+\usepackage[solutions]{../calculatedrisk}
 
 \gametitle{Sample Game: Multivariable Calculus}
 
@@ -43,7 +43,7 @@
   \end{clue}
 
   \begin{clue}[write]
-    It is a unit vector perpendicular to the plane $x+2y+2z=10.$
+    It is a unit vector orthogonal to the plane $x+2y+2z=10.$
   \response
     What is $\left\langle \frac{1}{3}, \frac{2}{3}, \frac{2}{3}\right\rangle$ (or its negative)?
   \solution
@@ -170,7 +170,7 @@
 \begin{category}{Functions of Several Variables}
 
   \begin{clue}[say]
-    It is the level curve $f(x,y)=2$ of the function $f(x,y)=2x^2+2y^2.$
+    It is the name of the level curve $f(x,y)=2$ of the function $f(x,y)=2x^2+2y^2.$
   \response
     What is the unit circle?
   \solution
@@ -286,7 +286,7 @@
     What are Extreme Value, continuous, closed, and bounded?
   \end{clue}
 
-  \begin{clue}[write]
+  \begin{clue}[say]
     To find the absolute extrema of $f(x,y)=x^2y$ on this right triangle, we check the interior critical points, the corners, and candidates along the three edges. This is the non-corner candidate on the hypotenuse. 
     \begin{center}
       \includegraphics[width=3.6cm]{triangle-edge.png}
@@ -337,11 +337,11 @@
   \end{clue}
 
   \begin{clue}[say]
-    This is the value of the Riemann sum of $f(x,y) = xy+1$ over $R = [0,1] \times [0,1],$ when $R$ is split into four equal subrectangles and we use the lower left corner of each subrectangle as the sample point.
+    This is the value of the Riemann sum of $f(x,y) = xy+1$ over $R = [0,1] \times [0,1],$ when $R$ is split into four equal rectangles and we use the lower left corner of each rectangle as the sample point.
   \response
     What is $\frac{17}{16}$?
   \solution
-    We have $\Delta x=\frac{1}{2}$ and $\Delta y=\frac{1}{2},$ so each subrectangle has area $\Delta A=\frac{1}{4}.$ The lower-left sample points are
+    We have $\Delta x=\frac{1}{2}$ and $\Delta y=\frac{1}{2},$ so each rectangle has area $\Delta A=\frac{1}{4}.$ The lower-left sample points are
     $(0,0),$ $(\frac{1}{2},0),$ $(0,\frac{1}{2}),$ $(\frac{1}{2},\frac{1}{2}),$ where $f$ takes the values $1,$ $1,$ $1,$ and $\frac{5}{4}.$ So, the Riemann sum is
     \begin{align*}
     \left(1+1+1+\frac{5}{4}\right)\cdot\frac{1}{4}
