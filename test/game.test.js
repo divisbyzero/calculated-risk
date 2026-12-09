@@ -230,6 +230,7 @@ describe('Fermat’s Last Round', () => {
     G.setFinalWagerDraft(state, 0, '1,000');
     G.showFinalClue(state, history);
     assert.equal(state.view, 'final-clue');
+    G.collectFinalResponses(state, history);
     G.judgeFinal(state, history, 0, true);
     assert.deepEqual(state.final.wagers, [1000, null, null]);
     assert.equal(G.judgeFinal(state, history, 1, true), false, 'a team that sits out can’t be marked');
@@ -244,10 +245,13 @@ describe('Fermat’s Last Round', () => {
     assert.deepEqual(G.finalWagerCheck(state), { missing: ['Bo', 'Ann'], error: null });
     G.showFinalClue(state, history);
     assert.equal(state.view, 'final-clue');
-    // Marking needs the wager; it can be typed while teams work.
-    assert.equal(G.judgeFinal(state, history, 1, true), 'Bo: enter the wager first (0 to 200).');
-    assert.deepEqual(scores(state), [500, 200, 0]);
+    // Responses can't be collected (or marked) until every wager is in.
+    assert.equal(G.judgeFinal(state, history, 1, true), false);
+    assert.equal(G.collectFinalResponses(state, history), 'Enter the wager for Bo, Ann first.');
     G.setFinalWagerDraft(state, 1, '200');
+    G.setFinalWagerDraft(state, 0, '0');
+    G.collectFinalResponses(state, history);
+    assert.equal(state.final.collected, true);
     G.judgeFinal(state, history, 1, true);
     assert.deepEqual(scores(state), [500, 400, 0]);
   });
@@ -260,9 +264,29 @@ describe('Fermat’s Last Round', () => {
     G.startFinal(state, history);
     assert.deepEqual(G.finalRevealOrder(state), [1, 2, 0]);
     G.showFinalClue(state, history);
-    G.setFinalWagerDraft(state, 1, '100');
+    for (const i of [0, 1, 2]) G.setFinalWagerDraft(state, i, '100');
+    G.collectFinalResponses(state, history);
     G.judgeFinal(state, history, 1, true); // 100 -> 200: order is by the scores going in
     assert.deepEqual(G.finalRevealOrder(state), [1, 2, 0]);
+  });
+
+  test('the first correct response puts the response on the board', () => {
+    const { state, history } = start();
+    state.teams[0].score = 300;
+    state.teams[1].score = 300;
+    G.startFinal(state, history);
+    G.setFinalWagerDraft(state, 0, '100');
+    G.setFinalWagerDraft(state, 1, '100');
+    G.showFinalClue(state, history);
+    G.collectFinalResponses(state, history);
+    G.judgeFinal(state, history, 0, false);
+    assert.equal(state.final.showResponse, false, 'not after an incorrect one');
+    G.judgeFinal(state, history, 1, true);
+    assert.equal(state.final.showResponse, true);
+    G.undo(state, history);
+    G.setAfterCorrect(state, 'none');
+    G.judgeFinal(state, history, 1, true);
+    assert.equal(state.final.showResponse, false, 'unless the setting shows nothing');
   });
 
   test('judging, unjudged teams, and results', () => {
@@ -275,6 +299,7 @@ describe('Fermat’s Last Round', () => {
     G.setFinalWagerDraft(state, 1, '300');
     G.setFinalWagerDraft(state, 2, '0');
     G.showFinalClue(state, history);
+    G.collectFinalResponses(state, history);
     G.judgeFinal(state, history, 0, true);
     G.judgeFinal(state, history, 1, false);
     assert.equal(G.judgeFinal(state, history, 1, true), false);

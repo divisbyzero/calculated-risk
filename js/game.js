@@ -321,6 +321,7 @@ export function startFinal(state, history) {
     wagerDrafts: state.teams.map(() => ''),
     wagers: state.teams.map(() => null), // set as each team is marked
     judged: {},
+    collected: false, // true once the host has every written response
     showResponse: false,
   };
   state.view = 'final-category';
@@ -336,11 +337,26 @@ export function showFinalClue(state, history) {
   state.view = 'final-clue';
 }
 
-// Mark a team's response, using its wager as typed.
+// Time is up and the host has every team's written response. Every wager
+// must be in by now. Only then can responses be marked.
+export function collectFinalResponses(state, history) {
+  if (state.view !== 'final-clue' || state.final.collected !== false) return false;
+  const { missing, error } = finalWagerCheck(state);
+  if (error) return error;
+  if (missing.length) return `Enter the wager for ${missing.join(', ')} first.`;
+  pushHistory(state, history);
+  state.final.collected = true;
+}
+
+// Mark a team's response, using its wager as typed. The first correct
+// response puts the response screen on the board (unless the setting is to
+// show nothing after a correct response).
 export function judgeFinal(state, history, team, right) {
   if (state.view !== 'final-clue') return false;
   const f = state.final;
-  if (f.judged[team] || !playsFinal(state, team)) return false;
+  // (A save from before this step has no collected flag: allow marking.)
+  if (f.collected === false || f.judged[team] || !playsFinal(state, team)) return false;
+  const firstRight = right && !Object.values(f.judged).includes('right');
   const max = finalMaxWager(state, team);
   const w = parseWager(f.wagerDrafts[team]);
   if (w === null || w > max) return `${state.teams[team].name}: enter the wager first (0 to ${formatScore(max)}).`;
@@ -348,6 +364,7 @@ export function judgeFinal(state, history, team, right) {
   if (!Array.isArray(f.wagers)) f.wagers = state.teams.map(() => null);
   f.wagers[team] = w;
   score(state, team, right, w, f.judged);
+  if (firstRight && state.settings.afterCorrect !== 'none') f.showResponse = true;
 }
 
 // (host.js asks first if some teams haven't been marked.)

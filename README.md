@@ -97,8 +97,13 @@ During the game:
   wager, show the clue. You can type the wagers in before or while the teams
   work; if any are still blank, the app asks whether you've collected them
   before it shows the clue. Teams write their responses and hand them in when
-  time is up. Then mark each team, going down the list on your screen, which
-  runs from the lowest score to the highest, and click **Show final scores**.
+  time is up; click **All responses collected** (every wager must be entered
+  by then), and only then do the Correct and Incorrect buttons appear. Your
+  screen lists the teams from the lowest score to the highest, the usual
+  order for revealing responses, though you can mark them in any order. The
+  first response marked correct puts the official response on the board
+  (unless the after-a-correct-response setting is "Nothing"). Then click
+  **Show final scores**.
   Your screen shows these steps during the round. Optionally, music can play in a small YouTube
   player on your screen while teams work. It's off by default; to turn it on,
   set `FINAL_MUSIC` in `js/config.js` to a video you have the right to play in

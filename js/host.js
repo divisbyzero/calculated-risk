@@ -842,7 +842,7 @@ function showFinalClue() {
   if (error) return showFormError(error);
   if (missing.length) {
     const who = missing.length === state.teams.length ? 'any team' : missing.join(', ');
-    if (!confirm(`No wager has been entered yet for ${who}.\n\nHave you collected every team’s written wager? If so, show the clue now and type the wagers in while the teams work.`)) return;
+    if (!confirm(`No wager has been entered yet for ${who}.\n\nHave you collected every team’s written wager? If so, show the clue now and enter the wagers while the teams work.`)) return;
   }
   act(Game.showFinalClue);
 }
@@ -881,6 +881,7 @@ function onMainClick(e) {
     case 'cancel': return act(Game.cancelClue);
     case 'final': return startFinal();
     case 'final-clue': return showFinalClue();
+    case 'final-collected': return act(Game.collectFinalResponses);
     case 'final-judge': return act(Game.judgeFinal, team, d.right === '1');
     case 'results': return showResults();
     case 'new-game': return endGame();
@@ -1035,12 +1036,15 @@ function contentHtml() {
         <div class="dd-banner final-banner">${FINAL_NAME}</div>
         <div class="clue-head"><span class="muted">Category:</span><span class="cat-name clue-content">${g.final.categoryHtml}</span></div>
         <div class="host-guide">
-          <p><strong>How this round goes</strong></p>
+          <p><strong>Instructions</strong></p>
           <ol>
-            <li>The board is showing the category. Each team with a positive score secretly writes down a wager (from 0 up to its score) and hands it to you. Teams with no points sit this round out.</li>
-            <li>Once you have every written wager, show the clue. You can type the wagers in now or while the teams work.</li>
-            <li>Each team writes its response and hands it in when time is up, so nobody keeps working after the first response is read.</li>
-            <li>Then reveal the responses one team at a time, from the lowest score to the highest, marking each correct or incorrect.</li>
+            <li>The board is showing the category.</li>
+            <li>Each team with a positive score secretly writes down its wager (from 0 up to its score) and hands it to you. Teams with no points sit out this round.</li>
+            <li>Enter each team’s wager below.</li>
+            <li>Click <strong>Show the ${FINAL_NAME} clue</strong>. If you prefer, you can show the clue as soon as you have every written wager and enter the wagers while the teams work. If any wager is still blank, the app asks you to confirm that you have collected them all.</li>
+            <li>When time is up, each team hands in its written response. Click <strong>All responses collected</strong>; the Correct and Incorrect buttons then appear.</li>
+            <li>Reveal the responses one at a time, from the team with the lowest score to the team with the highest, marking each one correct or incorrect.</li>
+            <li>The first response you mark correct puts the official response on the board.</li>
           </ol>
         </div>
         <div id="controls"></div>
@@ -1049,11 +1053,12 @@ function contentHtml() {
       return `
         <div class="clue-head"><span class="tag tag-final">${FINAL_NAME}</span><span class="cat-name clue-content">${g.final.categoryHtml}</span></div>
         <div class="host-guide">
+          <p><strong>Instructions</strong></p>
           <ol>
-            <li>While the teams work, type in any wagers you haven’t entered yet.</li>
-            <li>When time is up, collect every team’s written response before any is read aloud.</li>
-            <li>Go down the list below, which runs from the lowest score to the highest: read each team’s response, mark it, and its wager is added or subtracted.</li>
-            <li>Show the response screen (and worked solution) once everyone is marked, then show the final scores.</li>
+            <li>While the teams work, enter any wagers that are still missing.</li>
+            <li>When time is up, collect every team’s written response, then click <strong>All responses collected</strong>. Every wager must be entered first. The Correct and Incorrect buttons appear only after you click it.</li>
+            <li>Reveal the responses in the order listed below, from the lowest score to the highest, and mark each one correct or incorrect. Each team’s wager is added to or subtracted from its score. You can mark the teams in a different order if you need to.</li>
+            <li>The first response you mark correct puts the official response on the board. Once every team is marked, click <strong>Show final scores</strong>.</li>
           </ol>
         </div>
         ${finalMusicHtml()}
@@ -1192,6 +1197,17 @@ function controlsHtml() {
 
     case 'final-clue': {
       const f = state.final;
+      const collected = f.collected !== false; // old saves have no flag
+      if (!collected) {
+        return `
+          ${boardShows(f.showResponse, state.game.final)}
+          <div class="judge-list">${finalRows(false)}</div>
+          <div class="form-error" id="form-error"></div>
+          <div class="actions">
+            <button class="btn primary" data-action="final-collected">All responses collected</button>
+            <span class="muted small">Click when time is up and you have every team’s written response.</span>
+          </div>`;
+      }
       return `
         ${boardShows(f.showResponse, state.game.final)}
         <div class="judge-list">${finalRows(true)}</div>
