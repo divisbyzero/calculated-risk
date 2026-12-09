@@ -106,10 +106,10 @@ During the game:
   first response marked correct puts the official response on the board
   (unless the after-a-correct-response setting is "Nothing"). Then click
   **Show final scores**.
-  Your screen shows these steps during the round. Optionally, music can play in a small YouTube
-  player on your screen while teams work. It's off by default; to turn it on,
-  set `FINAL_MUSIC` in `js/config.js` to a video you have the right to play in
-  class.
+  Your screen shows these steps during the round. While teams work, music
+  plays in a small YouTube player on your screen (not the board), so the
+  sound comes from your computer. To change the video or turn it off, edit
+  `FINAL_MUSIC` in `js/config.js`.
 - The game saves itself in the browser as you go. If the host page is closed
   or reloaded, it offers **Resume saved game**.
 
@@ -282,9 +282,9 @@ delete its `calculatedrisk.sty`, and change the line back to
 - `BOARD`: the number of clues in a category and what each row is worth.
   Set `enforceStandardSize` to `false` to allow categories of different
   lengths.
-- `FINAL_MUSIC`: an optional YouTube video played during Fermat's Last Round
-  (off by default), and whether it starts on its own. Leave `youtubeId: ''`
-  to keep it off.
+- `FINAL_MUSIC`: the YouTube video played on the host screen during
+  Fermat's Last Round, and whether it starts on its own. Set
+  `youtubeId: ''` to turn it off.
 - `TEAMS`: the starting team names, how many teams you can add, and how
   long a name can be.
 - `MATHJAX_MACROS`: screen versions of macros that MathJax can't run from

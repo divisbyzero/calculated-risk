@@ -1085,7 +1085,6 @@ function finalMusicHtml() {
     </div>`;
 }
 
-// A team's line in the judging and wager lists: name, score, then `rest`.
 // Fermat's Last Round teams, lowest score first, then the teams sitting out.
 // With judging on, each unmarked team gets its wager box and the buttons.
 function finalRows(judging) {
@@ -1107,6 +1106,7 @@ function finalRows(judging) {
   return rows.join('');
 }
 
+// A team's line in the judging and wager lists: name, score, then `rest`.
 function teamRow(i, rest, prefix = '') {
   const t = state.teams[i];
   return `<div class="judge-row">${prefix}<span class="judge-name">${escapeHtml(t.name)}</span><span class="judge-score">${formatScore(t.score)}</span>${rest}</div>`;

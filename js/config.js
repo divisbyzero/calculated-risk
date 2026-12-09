@@ -26,14 +26,14 @@ export const TEAMS = {
   maxNameLength: 40,
 };
 
-// Optional music for Fermat’s Last Round: a YouTube video shown on the host
-// screen while teams work on the final clue. It's off by default. To turn it
-// on, set youtubeId to the ID of a video you have the right to play in class
-// (the part after "v=" in a YouTube link), such as a royalty-free "thinking"
-// track. With autoplay, it starts when you show the clue (you can pause it).
+// Music for Fermat’s Last Round: a small YouTube player on the host screen
+// (not the board) while teams work on the final clue. youtubeId is the part
+// after "v=" in a YouTube link; set it to '' to turn the music off. With
+// autoplay off, click play when you want the music; set it to true to start
+// the music when you show the clue (some browsers block that anyway).
 export const FINAL_MUSIC = {
-  youtubeId: '',
-  autoplay: true,
+  youtubeId: 'N-l-HvvUbmc',
+  autoplay: false,
 };
 
 // MathJax versions of macros whose LaTeX definitions MathJax can't run
