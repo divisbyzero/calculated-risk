@@ -1,0 +1,146 @@
+# Calculated Risk Starter Game (plain text). It's a complete game, and each
+# clue shows one feature. To make your own game, replace the clues and keep
+# the pattern: as many categories as you like, with 5 clues each, worth 100
+# to 500 in the order they appear, then the final round.
+#
+# HOW THIS FILE WORKS
+#   Lines that start with # are notes for you. The game ignores them.
+#   Each part starts with a label and a colon at the start of a line:
+#
+#     Title:        the name of the game (once, at the top)
+#     Category:     starts a new category; its clues follow it
+#     Clue:         the clue, as the board shows it
+#     Response:     the correct response
+#     Explanation:  optional; more detail shown after the response
+#     Picture:      optional; a picture file in the same folder as this one
+#     Final:        the final round's category; its clue follows it
+#
+#   Text appears on the board exactly as you type it, line breaks
+#   included, so type each sentence or paragraph as one long line (your
+#   editor wraps it on screen). A part continues until the next label, so
+#   it can have several lines, like the lines of a poem. A blank line
+#   inside a part starts a new paragraph. Blank lines between clues are
+#   just for readability.
+#
+# OPTIONS go in parentheses right after "Clue", separated by commas:
+#   Clue (double down):        this clue is a Double Down
+#   Clue (write):              teams must write their response before ringing in
+#   Clue (say):                teams can just say their response
+#   Clue (double down, write): both at once
+#
+# SAVING: keep this a plain text (.txt) file. In TextEdit on a Mac, choose
+# Format > Make Plain Text before saving. In Word, choose "Plain Text (.txt)"
+# when you save. If the game has pictures, put them in one folder with this
+# file, zip the folder, and load the .zip.
+
+Title: Starter Game (Plain Text)
+
+#======================================================================
+Category: World Geography
+
+# Shows: the simplest clue, with just a clue and a response.
+Clue: It is the longest river in Africa.
+Response: What is the Nile?
+
+# Shows: an optional explanation.
+Clue: It is the only continent with no permanent human residents.
+Response: What is Antarctica?
+Explanation: Thousands of scientists live there for part of the year, but nobody lives there permanently.
+
+# Shows: a picture in a clue. On the board, the text goes on the left and
+# the picture on the right. The picture file (japan-flag.png) is in the
+# same folder as this game.
+Clue: This country's flag is shown here.
+Picture: japan-flag.png
+Response: What is Japan?
+
+# Shows: dollar signs and other symbols. Text appears exactly as you type it.
+Clue: In 1867, the United States bought this territory from Russia for $7.2 million, about 2¢ an acre.
+Response: What is Alaska?
+
+# Shows: a longer explanation. Type each paragraph as one line; your
+# editor wraps it on screen, and the board wraps it to fit.
+Clue: It is the largest country in the world by area.
+Response: What is Russia?
+Explanation: Russia covers about 17 million square kilometers, more than the next largest country, Canada, by about 7 million.
+
+#======================================================================
+Category: Literature
+
+# Shows: a "Who is" response.
+Clue: He wrote "Romeo and Juliet" and "Hamlet."
+Response: Who is William Shakespeare?
+
+# Shows: line breaks. Each line of the clue stays on its own line.
+Clue: These are the opening lines of a poem by Robert Frost:
+Two roads diverged in a yellow wood,
+And sorry I could not travel both
+Response: What is "The Road Not Taken"?
+
+# Shows: a "What are" response that names more than one thing.
+Clue: In "Little Women," they are the four March sisters.
+Response: Who are Meg, Jo, Beth and Amy?
+
+# Shows: accented letters, which you can type as you normally would.
+Clue: This Colombian author wrote "One Hundred Years of Solitude."
+Response: Who is Gabriel García Márquez?
+
+# Shows: a blank line inside an explanation, which starts a new paragraph.
+Clue: This novel by Mary Shelley is subtitled "The Modern Prometheus."
+Response: What is "Frankenstein"?
+Explanation: Mary Shelley began writing it at nineteen, during a ghost-story contest with Lord Byron and Percy Shelley.
+
+In the novel, Frankenstein is the scientist, not the creature.
+
+#======================================================================
+Category: Science
+
+# Shows: the (say) option. The board can show a SAY IT banner.
+Clue (say): It is the chemical symbol for gold.
+Response: What is Au?
+
+# Shows: the (write) option, for a response teams should write down
+# before ringing in. The board shows a WRITE IT banner.
+Clue (write): These are the eight planets, in order from the Sun.
+Response: What are Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus and Neptune?
+
+# Shows: a clue with no option. The board shows no banner.
+Clue: It is the part of a plant cell where photosynthesis happens.
+Response: What is the chloroplast?
+
+# Shows: two options at once. This clue is a Double Down.
+Clue (double down, say): It is the hardest natural substance on Earth.
+Response: What is diamond?
+Explanation: Diamond is a 10 on the Mohs hardness scale, the highest value.
+
+# Shows: a long clue. The board shrinks the text to fit the screen.
+Clue: In 1928, Alexander Fleming noticed that mold had killed the bacteria in one of his dishes. The mold led to this, the first widely used antibiotic.
+Response: What is penicillin?
+
+#======================================================================
+Category: History
+
+Clue: The Berlin Wall fell in this year.
+Response: What is 1989?
+
+Clue: She was the first woman to fly solo across the Atlantic.
+Response: Who is Amelia Earhart?
+
+Clue: This document, signed in 1215, limited the power of the English king.
+Response: What is the Magna Carta?
+
+Clue: It is the only one of the Seven Wonders of the Ancient World that still stands today.
+Response: What is the Great Pyramid of Giza?
+
+Clue: He was the first emperor of a unified China.
+Response: Who is Qin Shi Huang?
+Explanation: He unified China in 221 BCE. He is also known for the Terracotta Army buried with him.
+
+#======================================================================
+# The final round: one category and one clue, after the other categories.
+# Every team writes its response, so it needs no (write) option.
+Final: Famous Inventions
+
+Clue: Alexander Graham Bell received the first United States patent for this invention in 1876.
+Response: What is the telephone?
+Explanation: Bell made the first telephone call days after the patent was granted: "Mr. Watson, come here, I want to see you."

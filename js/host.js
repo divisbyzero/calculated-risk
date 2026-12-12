@@ -1,8 +1,9 @@
 // The host (professor) window. It owns the game state and sends the board
 // window what it should display.
 
-import { parseGame, packagesUsed, imagesUsed, loadsCalculatedRisk } from './texparser.js';
-import { isImageFile, imageCandidates, imageFormatError, findImagesOnServer, normalizePath, downloadGameFromButton, setUpTemplateButtons } from './files.js';
+import { parseGame, packagesUsed, loadsCalculatedRisk } from './texparser.js';
+import { parseTextGame, isTextGame } from './textparser.js';
+import { isImageFile, imageCandidates, imageFormatError, findImagesOnServer, normalizePath, downloadGameFromButton, setUpTemplateButtons, isTextGameFile, gameImagesUsed } from './files.js';
 import { openChannel, syncSupported, MSG, BOARD_TIMEOUT, STATUS_INTERVAL } from './sync.js';
 import { setMathHTML, setMacros, mathAvailable, fitWideMath } from './math.js';
 import { unzip } from './zip.js';
@@ -81,7 +82,7 @@ function init() {
   setUpTemplateButtons();
   // MIME types as well as extensions, for browsers that match on those.
   $('#file-input').accept = [
-    '.tex', 'text/x-tex', 'application/x-tex', 'text/plain', '.zip', 'application/zip', '.sty',
+    '.tex', 'text/x-tex', 'application/x-tex', '.txt', 'text/plain', '.zip', 'application/zip', '.sty',
     ...IMAGE_EXTS.map((x) => `.${x}`), 'image/*',
   ].join(',');
   $('#btn-undo').addEventListener('click', undo);
@@ -182,7 +183,7 @@ async function loadGameList() {
             <span class="game-option-desc">${escapeHtml(g.description || '')}</span>
           </button>
           <button class="btn link game-download" data-download="${escapeHtml(g.file)}"
-            title="A .zip with the game's LaTeX file and pictures, to edit or print">Download</button>
+            title="The game's file and its pictures, to edit${isTextGameFile(g.file) ? '' : ' or print'}">Download</button>
         </div>`
         )
         .join('')
@@ -209,7 +210,7 @@ async function onGameListClick(e) {
   }
 }
 
-// The .tex file can be chosen together with its images (⌘-click or
+// The game file can be chosen together with its images (⌘-click or
 // Ctrl-click to choose several files).
 async function onFileChosen(e) {
   const chosen = [...e.target.files];
@@ -264,7 +265,7 @@ async function handleFiles(chosen) {
   if (!tex) return;
   const text = await tex.file.text();
   const others = files.filter((f) => f !== tex.file);
-  const images = await findImagesInFiles(text, others, tex.file.path, fromZip);
+  const images = await findImagesInFiles(text, tex.file.name, others, tex.file.path, fromZip);
   const localPackages = new Map();
   for (const f of others) {
     if (/\.sty$/i.test(f.name)) localPackages.set(f.name.slice(0, -4).toLowerCase(), await f.text());
@@ -273,40 +274,43 @@ async function handleFiles(chosen) {
   markSelected($('#own-game'));
 }
 
-// Find the game's .tex file among the chosen files. A zipped game folder can
-// hold other .tex files too (such as TikZ sources for its figures), so when
-// there are several, use the one that loads the calculatedrisk package.
+// Find the game file among the chosen files: a .tex file, or a .txt file
+// for a game with no math. A zipped game folder can hold other such files
+// too (such as TikZ sources for its figures, or a README), so when there are
+// several, use the one that is a game: a .tex file that loads the
+// calculatedrisk package, or a .txt file with a Category: line.
 async function pickGameFile(files) {
-  const texFiles = files.filter((f) => /\.tex$/i.test(f.name));
+  const texFiles = files.filter((f) => /\.(tex|txt)$/i.test(f.name));
   if (!texFiles.length) {
-    alert('Choose a .tex game file, or a .zip of a game’s folder.');
+    alert('Choose a game file (.tex or .txt), or a .zip of a game’s folder.');
     return null;
   }
   if (texFiles.length === 1) return { file: texFiles[0] };
   const games = [];
   for (const f of texFiles) {
-    if (loadsCalculatedRisk(await f.text())) games.push(f);
+    const text = await f.text();
+    if (isTextGameFile(f.name) ? isTextGame(text) : loadsCalculatedRisk(text)) games.push(f);
   }
   if (games.length === 1) return { file: games[0] };
   if (games.length === 0) {
     const names = texFiles.map((f) => f.path || f.name).join(', ');
-    alert(`None of these .tex files is a game file (${names}). A game file loads the calculatedrisk package with \\usepackage{calculatedrisk}.`);
+    alert(`None of these files is a game file (${names}). A LaTeX game file loads the calculatedrisk package with \\usepackage{calculatedrisk}; a plain text game file has a line starting with Category:.`);
     return null;
   }
   alert(`Found more than one game file (${games.map((f) => f.path || f.name).join(', ')}). Choose just one game at a time.`);
   return null;
 }
 
-// A loaded .tex file: match images among the chosen files, and keep them in
+// A loaded game file: match images among the chosen files, and keep them in
 // the page as data URLs (so they reach the board window). Files from a zip
-// are matched by their path relative to the .tex file first, then by name.
-async function findImagesInFiles(text, files, texPath, fromZip = new Set()) {
+// are matched by their path relative to the game file first, then by name.
+async function findImagesInFiles(text, fileName, files, texPath, fromZip = new Set()) {
   const texDir = texPath ? texPath.slice(0, texPath.lastIndexOf('/') + 1) : '';
   const byPath = new Map(files.filter((f) => f.path).map((f) => [f.path.toLowerCase(), f]));
   const byName = new Map(files.map((f) => [f.name.toLowerCase(), f]));
   const images = new Map();
   const used = new Set();
-  for (const path of imagesUsed(text)) {
+  for (const path of gameImagesUsed(text, fileName)) {
     const bad = imageFormatError(path);
     if (bad) {
       images.set(path, { error: bad });
@@ -323,13 +327,13 @@ async function findImagesInFiles(text, files, texPath, fromZip = new Set()) {
       images.set(path, {
         error: fromZip.size
           ? `Image ${name} isn't in the zip file. Put it in the game's folder, then zip the folder again.`
-          : `Image ${name} wasn't loaded. Choose it together with the .tex file (⌘-click or Ctrl-click to select several files), or load a .zip of the game's folder.`,
+          : `Image ${name} wasn't loaded. Choose it together with the game file (⌘-click or Ctrl-click to select several files), or load a .zip of the game's folder.`,
       });
     }
   }
   for (const f of files) {
     if (!used.has(f) && !fromZip.has(f) && !isImageFile(f.name) && !/\.sty$/i.test(f.name)) {
-      notice(`Skipped ${f.name}: only .tex, .zip and picture files can be loaded.`);
+      notice(`Skipped ${f.name}: only .tex, .txt, .zip and picture files can be loaded.`);
     }
   }
   return images;
@@ -381,10 +385,13 @@ async function fetchPackages(text, gamePath, localPackages = new Map()) {
   return packages;
 }
 
-// gamePath: where a built-in game's .tex file is on the server.
+// source: the file's name. gamePath: where a built-in game's file is on the
+// server.
 async function loadSource(text, source, images, gamePath, localPackages) {
-  const packages = await fetchPackages(text, gamePath, localPackages);
-  loaded = { ...parseGame(text, { packages, images }), source, builtIn: !!gamePath };
+  const parsed = isTextGameFile(source)
+    ? parseTextGame(text, { images })
+    : parseGame(text, { packages: await fetchPackages(text, gamePath, localPackages), images });
+  loaded = { ...parsed, source, builtIn: !!gamePath };
   setMacros(loaded.game.macros);
   renderLoadStatus();
   updateStartButton();
@@ -396,7 +403,7 @@ function renderLoadStatus() {
   const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
   const parts = [plural(s.categories, 'category', 'categories'), plural(s.clues, 'clue'), plural(s.doubleDowns, 'Double Down')];
   parts.push(game.final ? FINAL_NAME : `no ${FINAL_NAME}`);
-  if (s.solutions) parts.push(plural(s.solutions, 'worked solution'));
+  if (s.solutions) parts.push(plural(s.solutions, isTextGameFile(source) ? 'explanation' : 'worked solution'));
   let html = `
     <div class="${errors.length ? 'load-bad' : 'load-ok'}">
       <div class="load-title">${errors.length ? '' : '<span class="load-check" aria-hidden="true">✓</span> '}<span class="clue-content">${game.titleHtml}</span>${builtIn ? '' : ` <span class="muted small">(${escapeHtml(source)})</span>`}</div>
@@ -417,7 +424,7 @@ function renderPreview() {
   const preview = $('#preview');
   if (!preview.open || !loaded) return;
   const g = loaded.game;
-  let html = `<p class="muted small preview-note">Change a clue’s ✍️ Write / 🗣️ Say mark with the menu under its value. Changes apply to this game only; the <code>.tex</code> file isn’t changed, and loading the file again resets them.</p>`;
+  let html = `<p class="muted small preview-note">Change a clue’s ✍️ Write / 🗣️ Say mark with the menu under its value. Changes apply to this game only; the game file isn’t changed, and loading it again resets them.</p>`;
   g.categories.forEach((c, ci) => {
     html += `<h3 class="clue-content">${ci + 1}. ${c.nameHtml}</h3><table>${PREVIEW_COLS}<tr><th>Value</th><th>Clue</th><th>Response</th></tr>`;
     c.clues.forEach((q, ri) => {
@@ -469,8 +476,16 @@ function modeTag(q) {
   return mode ? ` <span class="tag mode-tag mode-${mode}">${MODE_LABEL[mode]}</span>` : '';
 }
 
+// What a game calls the extra text after a response: a worked solution in a
+// LaTeX game, an explanation in a plain text one.
+function solutionWords(game) {
+  return game && game.solutionLabel === 'Explanation'
+    ? { label: 'Explanation', long: 'explanation' }
+    : { label: 'Solution', long: 'worked solution' };
+}
+
 function responseCell(q) {
-  return q.responseHtml + (q.solutionHtml ? `<div class="sol"><strong>Solution:</strong> ${q.solutionHtml}</div>` : '');
+  return q.responseHtml + (q.solutionHtml ? `<div class="sol"><strong>${solutionWords(loaded && loaded.game).label}:</strong> ${q.solutionHtml}</div>` : '');
 }
 
 function readPrefs() {
@@ -950,7 +965,7 @@ function renderSide() {
     <label class="side-option">
       <span>After a correct response, the board shows:</span>
       <select id="side-after-correct">
-        ${[['none', 'Nothing (back to the board)'], ['response', 'The response'], ['solution', 'The response + worked solution']]
+        ${[['none', 'Nothing (back to the board)'], ['response', 'The response'], ['solution', `The response + ${solutionWords(state.game).long}`]]
           .map(([v, t]) => `<option value="${v}"${state.settings.afterCorrect === v ? ' selected' : ''}>${t}</option>`)
           .join('')}
       </select>
@@ -983,11 +998,11 @@ function responseBoxes(q) {
   return `
     <div class="box box-clue clue-content"><div class="box-label">Clue${modeTag(q)}</div>${q.clueHtml}</div>
     <div class="box box-response clue-content"><div class="box-label">Correct response</div>${q.responseHtml}</div>
-    ${q.solutionHtml ? `<div class="box box-solution clue-content"><div class="box-label">Worked solution</div>${q.solutionHtml}</div>` : ''}`;
+    ${q.solutionHtml ? `<div class="box box-solution clue-content"><div class="box-label">${solutionWords(state.game).long.replace(/^./, (c) => c.toUpperCase())}</div>${q.solutionHtml}</div>` : ''}`;
 }
 
 function boardShows(showingResponse, q) {
-  const what = showingResponse ? `the response screen (response${q.solutionHtml && showSolutions(state) ? ' and worked solution' : ''})` : 'the clue';
+  const what = showingResponse ? `the response screen (response${q.solutionHtml && showSolutions(state) ? ` and ${solutionWords(state.game).long}` : ''})` : 'the clue';
   return `<div class="board-shows">Board shows: <strong>${what}</strong></div>`;
 }
 

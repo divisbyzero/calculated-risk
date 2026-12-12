@@ -99,7 +99,7 @@ function buildMain() {
     case 'final-clue': {
       const label = FINAL_NAME.toUpperCase();
       html = pub.final.response
-        ? responseHtml(label, pub.final.response, pub.final.solution)
+        ? responseHtml(label, pub.final.response, pub.final.solution, pub.solutionLabel)
         : `
         <div class="screen">
           ${screenLabel(label)}
@@ -152,7 +152,7 @@ function clueHtml() {
     : a.review
       ? 'REVIEW'
       : '';
-  if (a.response) return responseHtml(label, a.response, a.solution);
+  if (a.response) return responseHtml(label, a.response, a.solution, pub.solutionLabel);
   return `
     <div class="screen">
       ${screenLabel(label)}
@@ -203,7 +203,9 @@ function screenLabel(label) {
 // The response screen: the correct response, plus the worked solution if any.
 // A solution goes in its own frosted box below the response, together with
 // any pictures; the response is sized on its own so it stays large.
-function responseHtml(label, response, solution) {
+// solutionLabel: what the game calls a solution ("Explanation" in a plain
+// text game).
+function responseHtml(label, response, solution, solutionLabel = 'Solution') {
   const r = takeFigures(response);
   const s = takeFigures(solution || '');
   if (!s.text && !s.figures) {
@@ -221,7 +223,7 @@ function responseHtml(label, response, solution) {
         <div class="fit-inner clue-content"><div class="response-text">${r.text}</div></div>
       </div>` : ''}
       <div class="solution-box">
-        <div class="solution-label">Solution</div>
+        <div class="solution-label">${escapeHtml(solutionLabel)}</div>
         ${screenBody(s.text ? `<div class="solution-text">${s.text}</div>` : '', r.figures + s.figures, 0.052, 0.014)}
       </div>
     </div>`;

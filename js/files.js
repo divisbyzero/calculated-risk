@@ -2,11 +2,25 @@
 // game as a .zip. Used by the host page and the landing page.
 
 import { imagesUsed } from './texparser.js';
+import { textImagesUsed } from './textparser.js';
 import { zip } from './zip.js';
 import { IMAGE_EXTS, extensionOf } from './util.js';
 
-// The starter game, offered for download on every page.
+// The starter games, offered for download on every page: the LaTeX one, and
+// the plain text one for games with no math.
 const TEMPLATE_GAME = 'template/template.tex';
+const TEXT_TEMPLATE_GAME = 'text-template/text-template.txt';
+
+// A game is either a LaTeX file (.tex) or, for games with no math, a plain
+// text file (.txt).
+export function isTextGameFile(name) {
+  return /\.txt$/i.test(name);
+}
+
+// The pictures a game file uses, whichever kind it is.
+export function gameImagesUsed(text, name) {
+  return isTextGameFile(name) ? textImagesUsed(text) : imagesUsed(text);
+}
 
 // ---------------------------------------------------------------------------
 // Images. Each \includegraphics path maps to { url } or { error }. A path
@@ -35,7 +49,7 @@ export function imageFormatError(path) {
 export async function findImagesOnServer(text, gamePath) {
   const dir = gamePath.slice(0, gamePath.lastIndexOf('/') + 1);
   const images = new Map();
-  await Promise.all(imagesUsed(text).map(async (path) => {
+  await Promise.all(gameImagesUsed(text, gamePath).map(async (path) => {
     const bad = imageFormatError(path);
     if (bad) return images.set(path, { error: bad });
     for (const c of imageCandidates(path)) {
@@ -66,7 +80,9 @@ export function normalizePath(path) {
 
 // Download a built-in game (a path inside games/, like
 // "my-game/my-game.tex") as a .zip of its folder: the .tex file, the
-// pictures it uses, and a copy of calculatedrisk.sty. In this repository the games
+// pictures it uses, and a copy of calculatedrisk.sty. A plain text game
+// gets no .sty file, and with no pictures it downloads as just its .txt
+// file. In this repository the LaTeX games
 // share one master calculatedrisk.sty in games/ (\usepackage{../calculatedrisk}); the
 // download puts the copy next to the .tex file and changes that line to
 // \usepackage{calculatedrisk}, so the folder compiles on its own. The same .zip
@@ -80,10 +96,13 @@ async function downloadGame(file) {
     return new Uint8Array(await res.arrayBuffer());
   };
   const text = new TextDecoder().decode(await get(`games/${file}`));
-  const entries = [
-    { path: file, data: text.replace(/^([^%\n]*\\usepackage\s*(?:\[[^\]]*\])?\s*\{)\.\.\/calculatedrisk\}/gm, '$1calculatedrisk}') },
-    { path: `${folder}calculatedrisk.sty`, data: await get('games/calculatedrisk.sty') },
-  ];
+  const isText = isTextGameFile(file);
+  const entries = isText
+    ? [{ path: file, data: text }]
+    : [
+        { path: file, data: text.replace(/^([^%\n]*\\usepackage\s*(?:\[[^\]]*\])?\s*\{)\.\.\/calculatedrisk\}/gm, '$1calculatedrisk}') },
+        { path: `${folder}calculatedrisk.sty`, data: await get('games/calculatedrisk.sty') },
+      ];
   const seen = new Set(entries.map((e) => e.path));
   const missing = [];
   for (const [path, r] of await findImagesOnServer(text, `games/${file}`)) {
@@ -96,7 +115,11 @@ async function downloadGame(file) {
     seen.add(rel);
     entries.push({ path: rel, data: await get(`games/${rel}`) });
   }
-  const name = (folder ? folder.slice(0, -1) : file.replace(/\.tex$/i, '')).replace(/^.*\//, '');
+  if (isText && entries.length === 1) {
+    saveBlob(new Blob([text], { type: 'text/plain' }), file.replace(/^.*\//, ''));
+    return missing;
+  }
+  const name = (folder ? folder.slice(0, -1) : file.replace(/\.(tex|txt)$/i, '')).replace(/^.*\//, '');
   saveBlob(zip(entries), `${name}.zip`);
   return missing;
 }
@@ -118,10 +141,12 @@ export async function downloadGameFromButton(file, btn) {
   }
 }
 
-// Make every [data-download-template] button download the starter game.
+// Make every [data-download-template] button download the starter game:
+// the LaTeX one, or with data-download-template="text", the plain text one.
 export function setUpTemplateButtons(root = document) {
   for (const btn of root.querySelectorAll('[data-download-template]')) {
-    btn.addEventListener('click', () => downloadGameFromButton(TEMPLATE_GAME, btn));
+    const file = btn.dataset.downloadTemplate === 'text' ? TEXT_TEMPLATE_GAME : TEMPLATE_GAME;
+    btn.addEventListener('click', () => downloadGameFromButton(file, btn));
   }
 }
 

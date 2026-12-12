@@ -390,6 +390,7 @@ export function publicState(state) {
   const pub = {
     view: state.view,
     title: g.titleHtml,
+    solutionLabel: g.solutionLabel || 'Solution',
     macros: g.macros,
     rows: g.rows,
     categories: g.categories.map((c) => c.nameHtml),

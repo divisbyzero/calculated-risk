@@ -212,6 +212,45 @@ changed, and loading the file again resets the marks. Games with pictures are sa
 for **Resume** like any other; if the browser can't save a game (for
 example, because its storage is turned off), the host page says so.
 
+### Games without math: a plain text file
+
+For a subject with no math, a game can be a plain `.txt` file instead, with
+no LaTeX. The template is `games/text-template/text-template.txt` (the
+**Starter Game (Plain Text)** on the host page, and the **plain text
+template** download). Each part starts with a label at the start of a line:
+
+```text
+# Lines starting with # are notes.
+Title: World History Review
+
+Category: Ancient Rome
+Clue: He was the first emperor of Rome.
+Response: Who is Augustus?
+Explanation: Optional, shown with the response like a worked solution.
+
+Clue (double down, write): This structure is shown here.
+Picture: colosseum.jpg
+Response: What is the Colosseum?
+# ... five clues per category, then more categories
+
+Final: Famous Inventions
+Clue: Alexander Graham Bell patented it in 1876.
+Response: What is the telephone?
+```
+
+- A part runs until the next label. Text is shown exactly as typed (a `$`
+  is just a dollar sign), and line breaks are kept; a blank line inside a
+  part starts a new paragraph.
+- Options go in parentheses after `Clue`: `double down`, `write`, `say`.
+- `Picture:` adds a PNG or JPG to the clue, response or explanation it
+  follows. Zip the folder to load a game with pictures, as with LaTeX games.
+- Labels ignore case; `Answer:` and `Solution:` also work.
+- The board and host call the explanation "Explanation" rather than
+  "Solution". A plain text game makes no PDF.
+
+`js/textparser.js` reads these files into the same game object as
+`js/texparser.js`; the host picks the parser by the file's extension.
+
 ## Printing
 
 Compile the game file with LaTeX as usual (pdflatex, xelatex or Overleaf).
@@ -256,6 +295,9 @@ games/
     template.tex                  the Starter Game, also the downloadable template
     shaded-area.png, right-triangle.png
     figures/                      TikZ sources for the pictures
+  text-template/
+    text-template.txt             the Starter Game (Plain Text), also the plain text template
+    japan-flag.png
 ```
 
 To add one, put its folder in `games/` and add an entry to
@@ -310,6 +352,7 @@ top shows how to get the new hash.
 | `board.html`, `css/board.css`, `js/board.js` | Projector window: display only |
 | `css/shared.css` | Colors and clue styles used by both windows |
 | `js/texparser.js` | Reads `.tex` game files and reports problems |
+| `js/textparser.js` | Reads plain text (`.txt`) game files and reports problems |
 | `js/files.js`, `js/zip.js` | Finding a game's pictures; reading and writing `.zip` files |
 | `js/config.js` | Settings (see above) |
 | `js/sync.js` | Connects the two windows (BroadcastChannel) |

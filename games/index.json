@@ -18,5 +18,10 @@
     "file": "template/template.tex",
     "title": "Starter Game",
     "description": "A game that shows every feature. It's also the game template: download the file and replace the clues with your own."
+  },
+  {
+    "file": "text-template/text-template.txt",
+    "title": "Starter Game (Plain Text)",
+    "description": "A game for any subject, written in a plain text file with no LaTeX. It's also the plain text template: download the file and replace the clues with your own."
   }
 ]

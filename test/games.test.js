@@ -6,8 +6,9 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseGame, packagesUsed, imagesUsed } from '../js/texparser.js';
-import { imageCandidates, imageFormatError } from '../js/files.js';
+import { parseGame, packagesUsed } from '../js/texparser.js';
+import { parseTextGame } from '../js/textparser.js';
+import { imageCandidates, imageFormatError, isTextGameFile, gameImagesUsed } from '../js/files.js';
 
 const GAMES = join(dirname(fileURLToPath(import.meta.url)), '..', 'games');
 const index = JSON.parse(readFileSync(join(GAMES, 'index.json'), 'utf8'));
@@ -30,21 +31,22 @@ for (const { file } of index) {
     const path = join(GAMES, file);
     const dir = dirname(path);
     const src = readFileSync(path, 'utf8');
+    const isText = isTextGameFile(file);
 
     test('parses with no errors or warnings', () => {
-      const { game, errors, warnings } = parseGame(src);
+      const { game, errors, warnings } = isText ? parseTextGame(src) : parseGame(src);
       assert.deepEqual(errors, []);
       assert.deepEqual(warnings, []);
       assert.ok(game.final, 'has a Fermat’s Last Round');
       assert.ok(game.stats.doubleDowns > 0, 'has a Double Down');
     });
 
-    test('loads calculatedrisk from ../ (the download rewrites this line)', () => {
+    test('loads calculatedrisk from ../ (the download rewrites this line)', { skip: isText && 'plain text game' }, () => {
       assert.ok(packagesUsed(src).includes('../calculatedrisk'));
     });
 
     test('every picture exists in a format browsers can show', () => {
-      for (const img of imagesUsed(src)) {
+      for (const img of gameImagesUsed(src, file)) {
         assert.equal(imageFormatError(img), null, img);
         assert.ok(imageCandidates(img).some((c) => existsSync(join(dir, c))), `${img} not found in ${dir}`);
       }

@@ -33,7 +33,8 @@
       <div class="wrap">
         <h1>Create your own game</h1>
         <p class="lede">A game is one LaTeX file. You start from a template, load it on the host page, and play. The same
-          file also prints as a study sheet or a key with the responses.</p>
+          file also prints as a study sheet or a key with the responses. Teaching a subject without math?
+          <a href="#text">Write your game as a plain text file</a> instead.</p>
       </div>
     </div>
 
@@ -42,6 +43,7 @@
         <p class="guide-toc-title">On this page</p>
         <ol>
           <li><a href="#start">Getting started</a></li>
+          <li><a href="#text">Games without math</a></li>
           <li><a href="#file">The game file</a></li>
           <li><a href="#clues">Writing clues</a></li>
           <li><a href="#options">Clue options</a></li>
@@ -86,6 +88,68 @@
           </ol>
           <p class="guide-note">You don’t need LaTeX installed to play. The app reads the file itself. LaTeX is only for
             making PDFs.</p>
+        </section>
+
+        <section id="text">
+          <h2>Games without math: a plain text file</h2>
+          <p>For a subject with no math, such as history, literature, languages or a club trivia night, you don’t
+            need LaTeX at all. Write the game as a plain text file instead. It works the same on the board: the same
+            categories, Double Downs and Fermat’s Last Round.</p>
+          <button class="button button-small guide-inline-button" data-download-template="text">Download the plain
+            text template</button>
+          <p>The template is the <strong>Starter Game (Plain Text)</strong> on the host page, with notes at the top
+            explaining each part. Each part of the game starts with a label and a colon:</p>
+          <pre class="code guide-code" aria-label="An example plain text game file"><code><span class="m"># Lines starting with # are notes. The game ignores them.</span>
+<span class="k">Title:</span> World History Review
+
+<span class="k">Category:</span> Ancient Rome
+
+<span class="k">Clue:</span> He was the first emperor of Rome.
+<span class="k">Response:</span> Who is Augustus?
+
+<span class="k">Clue (say):</span> It is the river Caesar crossed in 49 BCE.
+<span class="k">Response:</span> What is the Rubicon?
+<span class="k">Explanation:</span> Crossing it with his army started a civil war.
+
+<span class="k">Clue (double down, write):</span> This structure is shown here.
+<span class="k">Picture:</span> colosseum.jpg
+<span class="k">Response:</span> What is the Colosseum?
+
+<span class="m"># ... the 400 and 500 clues, then more categories</span>
+
+<span class="k">Final:</span> Famous Inventions
+<span class="k">Clue:</span> Alexander Graham Bell patented it in 1876.
+<span class="k">Response:</span> What is the telephone?</code></pre>
+          <dl class="guide-defs">
+            <dt><code>Title:</code></dt>
+            <dd>The title shown on the board and the host screen.</dd>
+            <dt><code>Category:</code></dt>
+            <dd>Starts a category. Its five clues follow, worth 100 to 500 in order.</dd>
+            <dt><code>Clue:</code> and <code>Response:</code></dt>
+            <dd>The clue and the correct response. Every clue needs both.</dd>
+            <dt><code>Explanation:</code></dt>
+            <dd>Optional. More about the response, shown with it on the board (depending on the setting), like a
+              worked solution in a math game.</dd>
+            <dt><code>Picture:</code></dt>
+            <dd>Optional. A picture file (PNG or JPG) in the same folder as the game, shown with the clue, response or
+              explanation it comes after.</dd>
+            <dt><code>(double down)</code>, <code>(write)</code>, <code>(say)</code></dt>
+            <dd>Options, in parentheses after <code>Clue</code>, separated by commas. They work as described in
+              <a href="#options">Clue options</a>.</dd>
+            <dt><code>Final:</code></dt>
+            <dd>Fermat’s Last Round’s category, followed by its clue and response.</dd>
+          </dl>
+          <ul class="checklist">
+            <li><strong>Text appears exactly as you type it.</strong> Dollar signs and other symbols are just text, and
+              line breaks are kept. So type each sentence or paragraph on one line, and let your editor wrap it. A
+              blank line inside a clue starts a new paragraph.</li>
+            <li><strong>Save it as plain text.</strong> Notepad does this already. In TextEdit, choose
+              <em>Format → Make Plain Text</em> first; in Word, save as <em>Plain Text (.txt)</em>.</li>
+            <li><strong>Load it</strong> the same way as a LaTeX game: drop the <code>.txt</code> file on
+              <strong>Your own game</strong>, or a <code>.zip</code> of its folder if it has pictures.</li>
+            <li><strong>No PDF.</strong> A plain text game doesn’t make printed handouts. The file itself is easy to
+              read or print, though.</li>
+          </ul>
         </section>
 
         <section id="file">
@@ -316,6 +380,7 @@
           </ul>
           <div class="guide-end">
             <button class="button" data-download-template>Download the template</button>
+            <button class="button" data-download-template="text">Download the plain text template</button>
             <a href="host.html" class="text-link">Go to the host page →</a>
           </div>
         </section>
